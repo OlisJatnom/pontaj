@@ -68,7 +68,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 #pzv{position:fixed;inset:0;background:#000e;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;color:#fff}
 #pzv img{max-width:100%;max-height:80vh;border-radius:8px}
 .adm{display:grid;gap:14px}.adm h2{font-size:24px;margin-bottom:10px}
-.g4{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
 .g3{display:grid;grid-template-columns:1.4fr 1.4fr auto;gap:8px;align-items:end}
 #invres{margin-top:12px;padding:12px;border-radius:10px;background:var(--bg);border:1px dashed var(--line)}
 #invlink{font-family:ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere;margin:6px 0 10px}
@@ -134,10 +134,12 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <p class="msg" id="imsg"></p></form>
   <form class="card" id="expf"><h2>Descarcă pontaj</h2><div class="g4">
    <label class="f">Șantier<select id="xS"></select></label>
+   <label class="f">Firmă<select id="xF"><option value="">Toate firmele</option></select></label>
+   <label class="f">Câte o foaie pe<select id="xG"><option value="santier">Șantier</option><option value="firma">Firmă</option></select></label>
    <label class="f">De la<input id="xA" type="date" required></label>
    <label class="f">Până la<input id="xB" type="date" required></label>
    <button class="pri">Descarcă Excel</button></div>
-   <p class="mute" style="margin:8px 0 0">„Toate șantierele” face câte o foaie pentru fiecare șantier, plus o foaie de totaluri.</p><p class="msg" id="xmsg"></p></form>
+   <p class="mute" style="margin:8px 0 0">Fișierul are câte o foaie pentru fiecare șantier sau pentru fiecare firmă (cum alegi), plus o foaie de totaluri.</p><p class="msg" id="xmsg"></p></form>
   <form class="card" id="delf" style="border-color:var(--bad)"><h2>Șterge șantier</h2>
    <p class="mute" style="margin-top:0">Șterge definitiv șantierul, șefii lui, muncitorii, tot pontajul și invitațiile. Nu se poate anula.</p>
    <div class="g3"><label class="f">Șantier<select id="dS2"></select></label>
@@ -354,7 +356,7 @@ const APP_LINK=location.origin+location.pathname;
 let invText='';
 function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());const t=new Date();if(!$('xB').value)$('xB').value=iso(t);if(!$('xA').value)$('xA').value=iso(new Date(t.getFullYear(),t.getMonth(),1));
   const xv=$('xS').value;$('xS').innerHTML='<option value="">Toate șantierele</option>'+SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('xS').value=xv;$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
-async function loadAdmin(){fillSites();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
+async function loadAdmin(){fillSites();loadFirme();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
   catch(e){$('invl').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
@@ -371,31 +373,33 @@ $('invf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabl
     $('invlink').textContent=link;$('invwa').href='https://wa.me/?text='+encodeURIComponent(invText);$('invres').hidden=false;m.textContent='';$('iN').value='';loadAdmin()}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
 /* export Excel */
+async function loadFirme(){try{const F=await api('apiFirme',PIN);const v=$('xF').value;
+  $('xF').innerHTML='<option value="">Toate firmele</option>'+F.map(f=>`<option>${esc(f)}</option>`).join('');$('xF').value=v}catch(e){}}
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const s=document.createElement('script');
   s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('Nu am putut încărca generatorul Excel.'));document.head.appendChild(s)})}
 const dRo=d=>d.split('-').reverse().join('.');
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-$('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),s=$('xS').value,A=$('xA').value,B=$('xB').value;
+$('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),s=$('xS').value,F=$('xF').value,G=$('xG').value,A=$('xA').value,B=$('xB').value;
   if(A>B){m.className='msg err';m.textContent='„De la” trebuie să fie înainte de „Până la”.';return}
   b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
-  try{const [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),loadXLSX()]);
+  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);
     if(!L.length){m.className='msg err';m.textContent='Nu există pontaj în perioada aleasă.';return}
     const wb=X.utils.book_new(),by={},tot=[];
-    for(const r of L)(by[r.santier]=by[r.santier]||[]).push(r);
+    for(const r of L){const k=G==='firma'?(r.firma||'Fără firmă'):r.santier;(by[k]=by[k]||[]).push(r)}
     const used=new Set(),sheetName=n=>{let b=(n||'Fără șantier').replace(/[\[\]:*?\/\\]/g,' ').slice(0,28),x=b,i=2;while(used.has(x.toLowerCase()))x=b+' '+i++;used.add(x.toLowerCase());return x};
     for(const sn of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ro'))){
       const rows=by[sn].sort((a,b)=>a.data.localeCompare(b.data)||a.nume.localeCompare(b.nume,'ro'));
-      const aoa=[['Data','Ziua','Muncitor','Firmă','Tip','Început','Sfârșit','Pauză (min)','Ore','Observații','Salvat de','Actualizat']];
-      for(const r of rows)aoa.push([dRo(r.data),ZI[new Date(r.data+'T12:00').getDay()],r.nume,r.firma,r.tip,r.start,r.stop,r.pauza,r.ore,r.obs,r.sef,r.act]);
-      const sum=rows.reduce((t,r)=>t+r.ore,0);aoa.push([]);aoa.push(['TOTAL','','','','','','','',Math.round(sum*100)/100]);
-      const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[10,10,24,14,12,8,8,10,8,30,18,16].map(w=>({wch:w}));ws['!autofilter']={ref:'A1:L'+(rows.length+1)};
+      const aoa=[['Data','Ziua','Muncitor','Firmă','Șantier','Tip','Început','Sfârșit','Pauză (min)','Ore','Observații','Salvat de','Actualizat']];
+      for(const r of rows)aoa.push([dRo(r.data),ZI[new Date(r.data+'T12:00').getDay()],r.nume,r.firma,r.santier,r.tip,r.start,r.stop,r.pauza,r.ore,r.obs,r.sef,r.act]);
+      const sum=rows.reduce((t,r)=>t+r.ore,0);aoa.push([]);aoa.push(['TOTAL','','','','','','','','',Math.round(sum*100)/100]);
+      const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[10,10,24,14,16,12,8,8,10,8,30,18,16].map(w=>({wch:w}));ws['!autofilter']={ref:'A1:M'+(rows.length+1)};
       X.utils.book_append_sheet(wb,ws,sheetName(sn));
-      const pw={};for(const r of rows){const k=r.nume+'|'+r.firma;pw[k]=pw[k]||{n:r.nume,f:r.firma,z:0,o:0};pw[k].z++;pw[k].o+=r.ore}
+      const pw={};for(const r of rows){const o=G==='firma'?r.santier:r.firma,k=r.nume+'|'+o;pw[k]=pw[k]||{n:r.nume,f:o,z:0,o:0};pw[k].z++;pw[k].o+=r.ore}
       for(const v of Object.values(pw).sort((a,b)=>a.n.localeCompare(b.n,'ro')))tot.push([sn,v.n,v.f,v.z,Math.round(v.o*100)/100]);
       tot.push([sn+' — total','','',rows.length,Math.round(sum*100)/100]);tot.push([])}
-    const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)],[],['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
+    const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(s?' · șantier '+s:'')],[],G==='firma'?['Firmă','Muncitor','Șantier','Zile','Ore']:['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
     X.utils.book_append_sheet(wb,wt,'Totaluri');
-    const name='Pontaj_'+(s||'toate').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
+    const name='Pontaj_'+[s||'toate_santierele',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
     saveBlob(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name);
     m.className='msg okc';m.textContent='Descărcat: '+name+' ('+L.length+' rânduri).'}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}
