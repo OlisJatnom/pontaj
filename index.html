@@ -99,6 +99,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
  <section id="v-pontaj">
   <div class="bar"><button id="prev" aria-label="Ziua anterioară">‹</button><div class="date" id="dlabel"></div><button id="next" aria-label="Ziua următoare">›</button><input type="date" id="dpick" style="width:auto"></div>
   <div class="defs card"><label class="f">Început<input type="time" id="dS"></label><label class="f">Sfârșit<input type="time" id="dE"></label><label class="f">Pauză (min)<input type="number" id="dP" min="0" step="5"></label><button id="apply">Aplică la toți prezenții</button></div>
+  <div class="bar" style="flex-wrap:wrap"><button id="caieri" type="button">Ca ieri</button><button id="toti" type="button">Bifează toți</button><span class="mute" id="cmsg"></span></div>
   <div class="card"><div class="row hdr mute" style="font-weight:600"><div>Muncitor (bifă = prezent)</div><div>Început</div><div>Sfârșit</div><div>Pauză</div><div class="n">Ore</div></div><div id="list"></div></div>
   <p class="mute" id="last"></p>
   <div class="card" id="pz"><div class="bar" style="margin:0"><h2 style="font-size:24px;flex:1">Poze <span class="mute" id="pzn"></span></h2>
@@ -209,7 +210,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const v=b.data
 
 /* ---------- pontaj ---------- */
 const sm=(t,c)=>{$('sm').className='msg '+(c||'');$('sm').textContent=t||''};
-async function loadDay(){loadPoze();const d=new Date(day+'T12:00');$('dlabel').textContent=ZI[d.getDay()]+', '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'long'});$('dpick').value=day;
+async function loadDay(){loadPoze();$('cmsg').textContent='';const d=new Date(day+'T12:00');$('dlabel').textContent=ZI[d.getDay()]+', '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'long'});$('dpick').value=day;
   const key='pj_day_'+SANT+'_'+day,q=Q().find(x=>x.sant===SANT&&x.day===day);sm('');
   if(q){pendingDay=true;setDay(q.list.filter(x=>x.prez).map(x=>({...x,act:'pe telefon',sef:'netrimis'})));sm('Salvat pe telefon, netrimis încă.');return}
   pendingDay=false;const c=S.get(key);
@@ -222,7 +223,7 @@ function setDay(list){dayE=new Map(list.map(x=>[x.id,x]));draft=new Map();
   dirty=false;render();const l=list.map(x=>(x.act||'')+' · '+(x.sef||'')).sort().pop();$('last').textContent=list.length&&l?'Ultima salvare: '+l:'Ziua nu a fost pontată încă.'}
 const locked=()=>!MASTER&&(Date.parse(iso(new Date()))-Date.parse(day))/864e5>LOCKN;
 const wOf=id=>workers.find(w=>w.id===id)||{id,nume:dayE.get(id)?.nume||'?',firma:dayE.get(id)?.firma||'',tip:''};
-function render(){const L=locked(),dis=L?' disabled':'';$('apply').disabled=L;const ws=[...draft.keys()].map(wOf).sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
+function render(){const L=locked(),dis=L?' disabled':'';$('apply').disabled=L;$('caieri').disabled=L;$('toti').disabled=L;const ws=[...draft.keys()].map(wOf).sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
   $('list').innerHTML=ws.length?ws.map(w=>{const r=draft.get(w.id);return `<div class="row${r.prez?'':' off'}" data-id="${esc(w.id)}">
    <label class="who"><input type="checkbox" data-f="prez"${r.prez?' checked':''}${dis}><span><span class="nm">${esc(w.nume)}</span>${w.tip==='subcontractor'?'<span class="tag">sub</span>':''}<br><span class="fm">${esc(w.firma)}</span></span></label>
    <input class="t" type="time" data-f="start" value="${esc(r.start)}" aria-label="Început"${dis}><input class="t" type="time" data-f="stop" value="${esc(r.stop)}" aria-label="Sfârșit"${dis}>
@@ -235,6 +236,19 @@ $('list').addEventListener('input',e=>{const f=e.target.dataset.f,row=e.target.c
   r[f]=f==='prez'?e.target.checked:f==='pauza'?Math.max(0,+e.target.value||0):e.target.value;row.classList.toggle('off',!r.prez);
   row.querySelector('.ore').textContent=r.prez?fmt(hrs(r.start,r.stop,r.pauza)):'–';dirty=true;tot()});
 $('apply').onclick=()=>{for(const r of draft.values())if(r.prez){r.start=$('dS').value;r.stop=$('dE').value;r.pauza=Math.max(0,+$('dP').value||0)}dirty=true;render()};
+$('toti').onclick=()=>{for(const r of draft.values())r.prez=true;dirty=true;$('cmsg').textContent='Toți bifați — debifează pe cine lipsește.';render()};
+$('caieri').onclick=async()=>{const b=$('caieri');b.disabled=true;$('cmsg').textContent='Caut ultima zi pontată…';
+  try{const d=new Date(day+'T12:00');let L=null,ds='';
+    for(let i=1;i<=7&&!L;i++){d.setDate(d.getDate()-1);ds=iso(d);const k='pj_day_'+SANT+'_'+ds;
+      let x=null;try{x=await api('apiDay',PIN,ds,SANT);S.set(k,x)}catch(e){if(!offline(e))throw e;x=S.get(k)}
+      if(x&&x.length)L=x}
+    if(!L){$('cmsg').textContent='Nu am găsit nicio zi pontată în ultimele 7 zile.';return}
+    const m=new Map(L.map(x=>[x.id,x]));let n=0;
+    for(const [id,r] of draft){const x=m.get(id);if(x){r.prez=true;r.start=x.start;r.stop=x.stop;r.pauza=x.pauza;n++}else r.prez=false}
+    dirty=true;render();const z=new Date(ds+'T12:00');
+    $('cmsg').textContent='Copiat din '+ZI[z.getDay()]+', '+z.toLocaleDateString('ro-RO',{day:'numeric',month:'long'})+': '+n+(n===1?' om':' oameni')+'. Verifică și salvează.'}
+  catch(e){$('cmsg').textContent=e.message}
+  finally{b.disabled=locked()}};
 const go=n=>{if(dirty){sm('Salvează întâi ziua curentă.','err');return}const d=new Date(day+'T12:00');d.setDate(d.getDate()+n);day=iso(d);loadDay()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 $('dpick').onchange=e=>{if(dirty){e.target.value=day;go(0);return}if(e.target.value){day=e.target.value;loadDay()}};
