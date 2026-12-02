@@ -61,7 +61,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 #sel{width:auto;min-height:36px;padding:4px 8px;margin:4px 0;background:#fff;color:#17191d;border-color:#17191d}
 [hidden]{display:none!important}
 .adm{display:grid;gap:14px}.adm h2{font-size:24px;margin-bottom:10px}
-.g4{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.g4{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
 .g3{display:grid;grid-template-columns:1.4fr 1.4fr auto;gap:8px;align-items:end}
 #invres{margin-top:12px;padding:12px;border-radius:10px;background:var(--bg);border:1px dashed var(--line)}
 #invlink{font-family:ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere;margin:6px 0 10px}
@@ -108,6 +108,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
  <section id="v-admin" hidden class="adm">
   <form class="card" id="sitef"><h2>Șantier nou</h2><div class="g4">
    <label class="f">Nume șantier<input id="sN" required maxlength="40" placeholder="ex. Trebsen"></label>
+   <label class="f">Data de început<input id="sD" type="date" required></label>
    <label class="f">Început<input id="sS" type="time" value="07:00"></label>
    <label class="f">Sfârșit<input id="sE" type="time" value="16:00"></label>
    <label class="f">Pauză (min)<input id="sP" type="number" min="0" step="5" value="30"></label>
@@ -232,6 +233,7 @@ $('save').onclick=async()=>{
 let prevDay='';
 function lastWorkday(){const d=new Date();d.setHours(12);do d.setDate(d.getDate()-1);while(d.getDay()===0);return iso(d)}
 async function checkPrev(){const p=lastWorkday(),s=SANT;prevDay=p;
+  if(cfg.dataStart&&p<cfg.dataStart){$('rem').hidden=true;return}
   if(Q().find(x=>x.sant===s&&x.day===p)){$('rem').hidden=true;return}
   try{const L=await api('apiDay',PIN,p,s);S.set('pj_day_'+s+'_'+p,L);if(s!==SANT)return;
     const d=new Date(p+'T12:00');
@@ -266,13 +268,13 @@ async function loadMonth(){$('rb').innerHTML='<tr><td colspan="4" class="mute">S
 /* ---------- admin (doar master) ---------- */
 const APP_LINK=location.origin+location.pathname;
 let invText='';
-function fillSites(){$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
+function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
 async function loadAdmin(){fillSites();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
   catch(e){$('invl').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
 $('sitef').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);const m=$('smsg2');m.className='msg';m.textContent='Se adaugă…';
-  try{SANTS=await api('apiAddSite',PIN,$('sN').value,$('sS').value,$('sE').value,$('sP').value);
+  try{SANTS=await api('apiAddSite',PIN,$('sN').value,$('sS').value,$('sE').value,$('sP').value,$('sD').value);
     const nou=$('sN').value.trim();m.className='msg okc';m.textContent='Șantierul „'+nou+'” a fost adăugat. Acum poți trimite invitația pentru el.';$('sN').value='';
     const sl=$('sel');sl.innerHTML=SANTS.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');fillSites();
     const o=[...$('iS').options].find(o=>o.value==='s:'+nou);if(o)o.selected=true}
