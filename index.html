@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pontaj</title>
+<meta name="theme-color" content="#ffcc00">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pontaj">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  html,body{margin:0;height:100%;background:#ffcc00;font-family:system-ui,sans-serif}
+  body{padding-top:env(safe-area-inset-top);box-sizing:border-box}
+  iframe{display:block;border:0;width:100%;height:100%}
+  #load{position:fixed;inset:0;display:grid;place-items:center;background:#ffcc00;color:#17191d;font-weight:700;font-size:20px;transition:opacity .3s}
+  #load.gone{opacity:0;pointer-events:none}
+  #off{display:none;position:fixed;inset:0;place-items:center;text-align:center;background:#17191d;color:#fff;padding:24px}
+  #off button{margin-top:16px;font:inherit;font-weight:700;padding:12px 24px;border:0;border-radius:10px;background:#ffcc00}
+</style>
+</head>
+<body>
+<div id="load">Pontaj · se încarcă…</div>
+<div id="off"><div><div style="font-size:22px;font-weight:700">Fără conexiune la internet</div><div style="opacity:.8;margin-top:8px">Pontajul are nevoie de internet. Încearcă din nou când ai semnal.</div><button onclick="location.reload()">Reîncearcă</button></div></div>
+<iframe id="app" title="Pontaj" allow="clipboard-write"></iframe>
+<script>
+  // Adresa aplicației Google Apps Script (deployment-ul „Pontaj Biotim v1”)
+  const APP = 'https://script.google.com/macros/s/AKfycbzGQuEAO4xdg79FRWINPLBeE8hgrWyfrWO80J6x7xdGdtUp_5vmbN8hnvbchPRd2pOl/exec';
+  const f = document.getElementById('app'), l = document.getElementById('load'), o = document.getElementById('off');
+  if (!navigator.onLine) { o.style.display = 'grid'; }
+  else { f.onload = () => l.classList.add('gone'); f.src = APP; setTimeout(() => l.classList.add('gone'), 8000); }
+  addEventListener('online', () => location.reload());
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
