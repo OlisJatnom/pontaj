@@ -120,6 +120,11 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <div id="invres" hidden><div class="mute">Trimite acest link (merge o singură dată, 7 zile):</div><div id="invlink"></div>
     <div class="btns"><button type="button" id="invcopy">Copiază mesajul</button><a id="invwa" href="#" target="_blank" rel="noopener">Trimite pe WhatsApp</a></div></div>
    <p class="msg" id="imsg"></p></form>
+  <form class="card" id="delf" style="border-color:var(--bad)"><h2>Șterge șantier</h2>
+   <p class="mute" style="margin-top:0">Șterge definitiv șantierul, șefii lui, muncitorii, tot pontajul și invitațiile. Nu se poate anula.</p>
+   <div class="g3"><label class="f">Șantier<select id="dS2"></select></label>
+   <label class="f">Scrie numele exact, pentru confirmare<input id="dC" autocomplete="off"></label>
+   <button style="background:var(--bad);color:#fff;border-color:var(--bad)">Șterge definitiv</button></div><p class="msg" id="dmsg"></p></form>
   <div class="card"><h2>Invitații trimise</h2><table><thead><tr><th>Cod</th><th>Pentru</th><th>Nume</th><th>Creată</th><th>Stare</th></tr></thead><tbody id="invl"></tbody></table></div>
  </section>
 </main>
@@ -268,7 +273,7 @@ async function loadMonth(){$('rb').innerHTML='<tr><td colspan="4" class="mute">S
 /* ---------- admin (doar master) ---------- */
 const APP_LINK=location.origin+location.pathname;
 let invText='';
-function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
+function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
 async function loadAdmin(){fillSites();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
@@ -284,6 +289,14 @@ $('invf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabl
   try{const r=await api('apiInvite',PIN,s,rol,$('iN').value);const link=APP_LINK+'#inv='+r.cod;
     invText='Salut'+($('iN').value.trim()?' '+$('iN').value.trim():'')+'! Ai o invitație în aplicația de pontaj ROSILO'+(rol==='master'?' (cont master)':' pentru șantierul '+r.santier)+'. Deschide linkul pe telefon, alege-ți un PIN și instalează aplicația: '+link+' (link valabil 7 zile, o singură folosire)';
     $('invlink').textContent=link;$('invwa').href='https://wa.me/?text='+encodeURIComponent(invText);$('invres').hidden=false;m.textContent='';$('iN').value='';loadAdmin()}
+  catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
+$('delf').onsubmit=async e=>{e.preventDefault();const s=$('dS2').value,m=$('dmsg');
+  if($('dC').value.trim()!==s){m.className='msg err';m.textContent='Scrie exact „'+s+'” în căsuța de confirmare.';return}
+  const b=e.submitter;b&&(b.disabled=true);m.className='msg';m.textContent='Se șterge…';
+  try{const r=await api('apiDeleteSite',PIN,s,$('dC').value);SANTS=r.santiere;$('dC').value='';
+    m.className='msg okc';m.textContent='„'+s+'” a fost șters ('+(r.sters.pontaj||0)+' rânduri de pontaj, '+(r.sters.muncitori||0)+' muncitori, '+(r.sters.sefi||0)+' șefi).';
+    if(s===SANT){S.set('pj_sant',null);await login(PIN,SANTS[0]);document.querySelector('nav button[data-v=admin]').click()}
+    else{$('sel').innerHTML=SANTS.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');fillSites();loadAdmin()}}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
 $('invcopy').onclick=async()=>{try{await navigator.clipboard.writeText(invText);$('imsg').className='msg okc';$('imsg').textContent='Mesaj copiat.'}catch{$('imsg').className='msg err';$('imsg').textContent='Copierea nu e permisă; selectează linkul manual.'}};
 
