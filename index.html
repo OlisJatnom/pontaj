@@ -60,6 +60,14 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 #login{max-width:360px;margin:40px auto;display:grid;gap:12px}
 #sel{width:auto;min-height:36px;padding:4px 8px;margin:4px 0;background:#fff;color:#17191d;border-color:#17191d}
 [hidden]{display:none!important}
+.adm{display:grid;gap:14px}.adm h2{font-size:24px;margin-bottom:10px}
+.g4{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.g3{display:grid;grid-template-columns:1.4fr 1.4fr auto;gap:8px;align-items:end}
+#invres{margin-top:12px;padding:12px;border-radius:10px;background:var(--bg);border:1px dashed var(--line)}
+#invlink{font-family:ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere;margin:6px 0 10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:#25d366;color:#fff;font-weight:600;text-decoration:none}
+#redeem{max-width:400px;margin:40px auto;display:grid;gap:12px}
+@media(max-width:640px){.g4,.g3{grid-template-columns:1fr 1fr}.g4 label:first-child,.g3 label:first-child{grid-column:1/-1}.g4 button,.g3 button{grid-column:1/-1}}
 @media(max-width:640px){.row{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}.row .who{grid-column:1/3}.row .ore{grid-column:3;grid-row:1}.obs{grid-column:1/-1}
  .defs{grid-template-columns:repeat(3,minmax(0,1fr))}.defs button{grid-column:1/-1}.add{grid-template-columns:1fr 1fr}.add input:first-child{grid-column:1/-1}.hdr{display:none}}
 </style>
@@ -70,8 +78,16 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 
 <form id="login" class="card"><h2 style="font-size:28px">Intră cu PIN-ul</h2><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" required><button class="pri">Intră</button><div id="lmsg" class="msg err"></div></form>
 
+<form id="redeem" class="card" hidden><h2 style="font-size:28px">Bine ai venit!</h2><p id="rinfo" class="mute" style="margin:0">Se verifică invitația…</p>
+ <div id="rfields" hidden style="display:grid;gap:12px">
+  <label class="f">Numele tău<input id="rN" autocomplete="name" required maxlength="60"></label>
+  <label class="f">Alege un PIN (6–10 cifre)<input id="rP" type="password" inputmode="numeric" autocomplete="new-password" required minlength="6" maxlength="10" pattern="\d{6,10}"></label>
+  <label class="f">Repetă PIN-ul<input id="rP2" type="password" inputmode="numeric" autocomplete="new-password" required></label>
+  <button class="pri">Creează contul</button>
+ </div><div id="rmsg" class="msg err"></div></form>
+
 <div id="app" hidden>
-<nav><button data-v="pontaj" class="on">Pontaj zilnic</button><button data-v="echipa">Echipă</button><button data-v="raport">Raport lunar</button></nav>
+<nav><button data-v="pontaj" class="on">Pontaj zilnic</button><button data-v="echipa">Echipă</button><button data-v="raport">Raport lunar</button><button data-v="admin" id="navadm" hidden>Admin</button></nav>
 <main>
  <section id="v-pontaj">
   <div class="bar"><button id="prev" aria-label="Ziua anterioară">‹</button><div class="date" id="dlabel"></div><button id="next" aria-label="Ziua următoare">›</button><input type="date" id="dpick" style="width:auto"></div>
@@ -88,6 +104,22 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
   <div class="bar"><input type="month" id="mp" style="width:auto"></div>
   <div class="kpi"><div><div class="big" id="kO">0</div><div class="mute">ore</div></div><div><div class="big" id="kZ">0</div><div class="mute">zile-om</div></div><div><div class="big" id="kM">0</div><div class="mute">oameni</div></div></div>
   <div class="card"><table><thead><tr><th>Muncitor</th><th>Firmă</th><th class="n">Zile</th><th class="n">Ore</th></tr></thead><tbody id="rb"></tbody></table></div>
+ </section>
+ <section id="v-admin" hidden class="adm">
+  <form class="card" id="sitef"><h2>Șantier nou</h2><div class="g4">
+   <label class="f">Nume șantier<input id="sN" required maxlength="40" placeholder="ex. Trebsen"></label>
+   <label class="f">Început<input id="sS" type="time" value="07:00"></label>
+   <label class="f">Sfârșit<input id="sE" type="time" value="16:00"></label>
+   <label class="f">Pauză (min)<input id="sP" type="number" min="0" step="5" value="30"></label>
+   <button class="pri">Adaugă</button></div><p class="msg" id="smsg2"></p></form>
+  <form class="card" id="invf"><h2>Invită pe cineva</h2><div class="g3">
+   <label class="f">Pentru<select id="iS"></select></label>
+   <label class="f">Nume (opțional)<input id="iN" maxlength="60" placeholder="ex. Ion Popescu"></label>
+   <button class="pri">Creează invitația</button></div>
+   <div id="invres" hidden><div class="mute">Trimite acest link (merge o singură dată, 7 zile):</div><div id="invlink"></div>
+    <div class="btns"><button type="button" id="invcopy">Copiază mesajul</button><a id="invwa" href="#" target="_blank" rel="noopener">Trimite pe WhatsApp</a></div></div>
+   <p class="msg" id="imsg"></p></form>
+  <div class="card"><h2>Invitații trimise</h2><table><thead><tr><th>Cod</th><th>Pentru</th><th>Nume</th><th>Creată</th><th>Stare</th></tr></thead><tbody id="invl"></tbody></table></div>
  </section>
 </main>
 <div class="save" id="sb"><div class="in"><div><div class="tot" id="tot"></div><div class="msg" id="sm"></div></div><button class="pri" id="save" disabled>Salvează ziua</button></div></div>
@@ -114,7 +146,7 @@ async function api(fn,...args){         // NetworkError = fără semnal
   if(!j.ok)throw new AppErr(j.error||'Eroare');return j.data}
 const offline=e=>e instanceof TypeError;
 
-let SANT='',PIN=null,cfg={},workers=[],dayE=new Map(),draft=new Map(),dirty=false,busy=false,day=iso(new Date()),pendingDay=false;
+let SANTS=[],MASTER=false,SANT='',PIN=null,cfg={},workers=[],dayE=new Map(),draft=new Map(),dirty=false,busy=false,day=iso(new Date()),pendingDay=false;
 
 /* ---------- coada de trimitere (pontaje salvate fără semnal) ---------- */
 const Q=()=>S.get('pj_queue')||[];
@@ -134,7 +166,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PIN)check
 setInterval(flush,60000);
 
 /* ---------- login ---------- */
-function applyLogin(r){cfg=r.cfg;workers=r.workers;SANT=cfg.santier;
+function applyLogin(r){cfg=r.cfg;workers=r.workers;SANT=cfg.santier;SANTS=r.santiere||[SANT];MASTER=!!r.master;$('navadm').hidden=!MASTER;
   const sl=$('sel');sl.hidden=!r.master;if(r.master)sl.innerHTML=r.santiere.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');
   $('site').textContent=cfg.santier;$('sef').textContent=r.sef;$('out').hidden=false;$('dS').value=cfg.start;$('dE').value=cfg.stop;$('dP').value=cfg.pauza;
   $('login').hidden=true;$('app').hidden=false;$('mp').value=day.slice(0,7);renderW();loadDay();flush();checkPrev()}
@@ -150,12 +182,12 @@ $('out').onclick=e=>{e.preventDefault();if(Q().length&&!confirmOut())return;['pj
 function confirmOut(){net('Ai pontaje netrimise. Așteaptă semnal înainte să ieși.');return false}
 $('sel').onchange=e=>{if(dirty){e.target.value=SANT;sm('Salvează întâi ziua curentă.','err');return}
   login(PIN,e.target.value).then(()=>{if(!$('v-raport').hidden)loadMonth()})};
-const savedPin=S.get('pj_pin');if(savedPin)login(savedPin);
+const savedPin=S.get('pj_pin');if(savedPin&&!/^#inv=/.test(location.hash))login(savedPin);
 
 /* ---------- tab-uri ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  for(const s of ['pontaj','echipa','raport'])$('v-'+s).hidden=s!==v;$('sb').hidden=v!=='pontaj';if(v==='raport')loadMonth()});
+  for(const s of ['pontaj','echipa','raport','admin'])$('v-'+s).hidden=s!==v;$('sb').hidden=v!=='pontaj';if(v==='raport')loadMonth();if(v==='admin')loadAdmin()});
 
 /* ---------- pontaj ---------- */
 const sm=(t,c)=>{$('sm').className='msg '+(c||'');$('sm').textContent=t||''};
@@ -230,6 +262,42 @@ async function loadMonth(){$('rb').innerHTML='<tr><td colspan="4" class="mute">S
     $('kO').textContent=fmt(R.reduce((s,r)=>s+r.o,0));$('kZ').textContent=R.reduce((s,r)=>s+r.z,0);$('kM').textContent=R.length;
     $('rb').innerHTML=R.length?R.map(r=>`<tr><td>${esc(r.nume)}</td><td>${esc(r.firma)}</td><td class="n">${r.z}</td><td class="n">${fmt(r.o)}</td></tr>`).join(''):'<tr><td colspan="4" class="mute">Nimic pontat în luna asta.</td></tr>'}
   catch(e){$('rb').innerHTML='<tr><td colspan="4" class="msg err">'+esc(offline(e)?'Raportul are nevoie de internet.':e.message)+'</td></tr>'}}
+
+/* ---------- admin (doar master) ---------- */
+const APP_LINK=location.origin+location.pathname;
+let invText='';
+function fillSites(){$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
+async function loadAdmin(){fillSites();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
+  try{const L=await api('apiInvites',PIN);
+    $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
+  catch(e){$('invl').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
+$('sitef').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);const m=$('smsg2');m.className='msg';m.textContent='Se adaugă…';
+  try{SANTS=await api('apiAddSite',PIN,$('sN').value,$('sS').value,$('sE').value,$('sP').value);
+    const nou=$('sN').value.trim();m.className='msg okc';m.textContent='Șantierul „'+nou+'” a fost adăugat. Acum poți trimite invitația pentru el.';$('sN').value='';
+    const sl=$('sel');sl.innerHTML=SANTS.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');fillSites();
+    const o=[...$('iS').options].find(o=>o.value==='s:'+nou);if(o)o.selected=true}
+  catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
+$('invf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);const m=$('imsg');m.className='msg';m.textContent='Se creează…';$('invres').hidden=true;
+  const v=$('iS').value,rol=v==='master'?'master':'sef',s=v.startsWith('s:')?v.slice(2):'';
+  try{const r=await api('apiInvite',PIN,s,rol,$('iN').value);const link=APP_LINK+'#inv='+r.cod;
+    invText='Salut'+($('iN').value.trim()?' '+$('iN').value.trim():'')+'! Ai o invitație în aplicația de pontaj ROSILO'+(rol==='master'?' (cont master)':' pentru șantierul '+r.santier)+'. Deschide linkul pe telefon, alege-ți un PIN și instalează aplicația: '+link+' (link valabil 7 zile, o singură folosire)';
+    $('invlink').textContent=link;$('invwa').href='https://wa.me/?text='+encodeURIComponent(invText);$('invres').hidden=false;m.textContent='';$('iN').value='';loadAdmin()}
+  catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
+$('invcopy').onclick=async()=>{try{await navigator.clipboard.writeText(invText);$('imsg').className='msg okc';$('imsg').textContent='Mesaj copiat.'}catch{$('imsg').className='msg err';$('imsg').textContent='Copierea nu e permisă; selectează linkul manual.'}};
+
+/* ---------- înscriere din invitație (#inv=COD) ---------- */
+const invCode=(location.hash.match(/^#inv=([A-Za-z0-9]+)/)||[])[1];
+if(invCode){$('login').hidden=true;$('redeem').hidden=false;
+  api('apiInviteInfo',invCode).then(r=>{$('rinfo').innerHTML='Ai o invitație pentru <b>'+esc(r.santier)+'</b>. Completează numele și alege-ți un PIN pe care îl știi doar tu.';
+    $('rN').value=r.nume||'';$('rfields').hidden=false;$('rfields').style.display='grid'})
+  .catch(e=>{$('rinfo').textContent=offline(e)?'Fără semnal. Deschide din nou linkul când ai internet.':e.message})}
+$('redeem').onsubmit=async e=>{e.preventDefault();const p=$('rP').value.trim(),m=$('rmsg');
+  if(p!==$('rP2').value.trim()){m.textContent='PIN-urile nu coincid.';return}
+  if(!/^\d{6,10}$/.test(p)){m.textContent='PIN-ul trebuie să aibă între 6 și 10 cifre.';return}
+  const b=e.submitter;b&&(b.disabled=true);m.className='msg';m.textContent='Se creează contul…';
+  try{await api('apiRedeem',invCode,$('rN').value,p);history.replaceState(null,'',location.pathname);
+    ['pj_pin','pj_sant'].forEach(k=>S.set(k,null));$('redeem').hidden=true;await login(p)}
+  catch(x){m.className='msg err';m.textContent=offline(x)?'Fără semnal. Încearcă din nou.':x.message;b&&(b.disabled=false)}};
 
 net();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
