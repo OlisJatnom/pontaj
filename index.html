@@ -218,7 +218,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const v=b.data
 
 /* ---------- pontaj ---------- */
 const sm=(t,c)=>{$('sm').className='msg '+(c||'');$('sm').textContent=t||''};
-async function loadDay(){loadPoze();$('cmsg').textContent='';const d=new Date(day+'T12:00');$('dlabel').textContent=ZI[d.getDay()]+', '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'long'});$('dpick').value=day;
+async function loadDay(){loadPoze();$('cmsg').textContent='';$('dpick').max=MASTER?'':iso(new Date());$('pzf').disabled=viitor();$('pzf').parentElement.style.opacity=viitor()?.45:'';const d=new Date(day+'T12:00');$('dlabel').textContent=ZI[d.getDay()]+', '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'long'});$('dpick').value=day;
   const key='pj_day_'+SANT+'_'+day,q=Q().find(x=>x.sant===SANT&&x.day===day);sm('');
   if(q){pendingDay=true;setDay(q.list.filter(x=>x.prez).map(x=>({...x,act:'pe telefon',sef:'netrimis'})));sm('Salvat pe telefon, netrimis încă.');return}
   pendingDay=false;const c=S.get(key);
@@ -229,7 +229,8 @@ function setDay(list){dayE=new Map(list.map(x=>[x.id,x]));draft=new Map();
   const ids=new Set(workers.filter(w=>w.activ).map(w=>w.id));for(const id of dayE.keys())ids.add(id);
   for(const id of ids){const x=dayE.get(id);draft.set(id,x?{prez:true,start:x.start,stop:x.stop,pauza:x.pauza,obs:x.obs||''}:{prez:false,start:cfg.start,stop:cfg.stop,pauza:cfg.pauza,obs:''})}
   dirty=false;render();const l=list.map(x=>(x.act||'')+' · '+(x.sef||'')).sort().pop();$('last').textContent=list.length&&l?'Ultima salvare: '+l:'Ziua nu a fost pontată încă.'}
-const locked=()=>!MASTER&&(Date.parse(iso(new Date()))-Date.parse(day))/864e5>LOCKN;
+const viitor=()=>!MASTER&&day>iso(new Date());
+const locked=()=>viitor()||(!MASTER&&(Date.parse(iso(new Date()))-Date.parse(day))/864e5>LOCKN);
 const wOf=id=>workers.find(w=>w.id===id)||{id,nume:dayE.get(id)?.nume||'?',firma:dayE.get(id)?.firma||'',tip:''};
 function render(){const L=locked(),dis=L?' disabled':'';$('apply').disabled=L;$('caieri').disabled=L;$('toti').disabled=L;const ws=[...draft.keys()].map(wOf).sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
   $('list').innerHTML=ws.length?ws.map(w=>{const r=draft.get(w.id);return `<div class="row${r.prez?'':' off'}" data-id="${esc(w.id)}">
@@ -237,7 +238,7 @@ function render(){const L=locked(),dis=L?' disabled':'';$('apply').disabled=L;$(
    <input class="t" type="time" data-f="start" value="${esc(r.start)}" aria-label="Început"${dis}><input class="t" type="time" data-f="stop" value="${esc(r.stop)}" aria-label="Sfârșit"${dis}>
    <input class="t" type="number" min="0" step="5" data-f="pauza" value="${esc(r.pauza)}" aria-label="Pauză"${dis}><div class="ore">${r.prez?fmt(hrs(r.start,r.stop,r.pauza)):'–'}</div>
    <div class="obs"><input data-f="obs" placeholder="Observații" value="${esc(r.obs)}" maxlength="200"${dis}></div></div>`}).join(''):'<p class="mute">Adaugă oamenii în tab-ul Echipă.</p>';tot();
-  if(L)sm('Zi blocată — mai veche de '+LOCKN+' zile. Doar contul master o mai poate corecta.','err')}
+  if(L)sm(viitor()?'Nu poți ponta în avans.':'Zi blocată — mai veche de '+LOCKN+' zile. Doar contul master o mai poate corecta.','err')}
 function tot(){let h=0,n=0;for(const r of draft.values())if(r.prez){n++;h+=hrs(r.start,r.stop,r.pauza)}
   $('tot').textContent=fmt(h)+' ore · '+n+(n===1?' om':' oameni');$('save').disabled=!dirty||busy||locked();if(dirty&&!busy)sm('Modificări nesalvate')}
 $('list').addEventListener('input',e=>{const f=e.target.dataset.f,row=e.target.closest('.row');if(!f||!row)return;const r=draft.get(row.dataset.id);
@@ -307,7 +308,7 @@ async function renderPoze(){let local=[];try{local=(await pq('all')).filter(x=>x
 async function loadPoze(){const key=SANT+'|'+day;pozeKey=key;pozeServer=[];pm('');renderPoze();
   try{const L=await papi('list',{data:day});if(pozeKey===key){pozeServer=L;renderPoze()}}
   catch(e){if(!offline(e))pm(e.message,'err')}}
-$('pzf').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+$('pzf').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;if(viitor()){pm('Nu poți adăuga poze pentru o zi din viitor.','err');return}
   const ex=pozeServer.length+(await pq('all').catch(()=>[])).filter(x=>x.sant===SANT&&x.day===day).length;
   if(ex+files.length>MAX_POZE){pm(`Maximum ${MAX_POZE} poze pe zi. Mai poți adăuga ${Math.max(0,MAX_POZE-ex)}.`,'err');return}
   pm('Se pregătesc pozele…');
