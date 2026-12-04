@@ -61,6 +61,8 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 #sel{width:auto;min-height:36px;padding:4px 8px;margin:4px 0;background:#fff;color:#17191d;border-color:#17191d}
 [hidden]{display:none!important}
 .scroll{overflow-x:auto}
+.chk{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chk label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;color:var(--ink);font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;min-height:0;accent-color:#17191d}.mini{min-height:34px;padding:4px 10px;font-size:13px}
 .st{width:100%;border-collapse:collapse;font-size:14px}.st th,.st td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
 .st th:first-child,.st td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
 .st td button{min-height:34px;padding:4px 8px;font-size:13px;border-radius:8px;width:100%}
@@ -145,8 +147,10 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <div id="invres" hidden><div class="mute">Trimite acest link (merge o singură dată, 7 zile):</div><div id="invlink"></div>
     <div class="btns"><button type="button" id="invcopy">Copiază mesajul</button><a id="invwa" href="#" target="_blank" rel="noopener">Trimite pe WhatsApp</a></div></div>
    <p class="msg" id="imsg"></p></form>
-  <form class="card" id="expf"><h2>Descarcă pontaj</h2><div class="g4">
-   <label class="f">Șantier<select id="xS"></select></label>
+  <form class="card" id="expf"><h2>Descarcă pontaj</h2>
+   <div class="f" style="margin-bottom:10px"><span>Șantiere <button type="button" class="mini" id="xAll">Toate</button> <button type="button" class="mini" id="xNone">Niciunul</button></span><div id="xSs" class="chk"></div></div>
+   <div class="btns" style="margin-bottom:10px"><button type="button" class="mini" data-p="luna">Luna curentă (la zi)</button><button type="button" class="mini" data-p="prec">Luna trecută</button><button type="button" class="mini" data-p="tot">De la început (la zi)</button></div>
+   <div class="g4">
    <label class="f">Firmă<select id="xF"><option value="">Toate firmele</option></select></label>
    <label class="f">Câte o foaie pe<select id="xG"><option value="santier">Șantier</option><option value="firma">Firmă</option></select></label>
    <label class="f">De la<input id="xA" type="date" required></label>
@@ -369,7 +373,8 @@ async function loadMonth(){$('rb').innerHTML='<tr><td colspan="4" class="mute">S
 const APP_LINK=location.origin+location.pathname;
 let invText='';
 function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());const t=new Date();if(!$('xB').value)$('xB').value=iso(t);if(!$('xA').value)$('xA').value=iso(new Date(t.getFullYear(),t.getMonth(),1));
-  const xv=$('xS').value;$('xS').innerHTML='<option value="">Toate șantierele</option>'+SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('xS').value=xv;$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
+  const was=new Set([...document.querySelectorAll('#xSs input')].filter(i=>!i.checked).map(i=>i.value));
+  $('xSs').innerHTML=SANTS.map(s=>`<label><input type="checkbox" value="${esc(s)}"${was.has(s)?'':' checked'}>${esc(s)}</label>`).join('');$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
 async function loadAdmin(){fillSites();loadFirme();loadStare();loadLaZi();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
@@ -436,10 +441,11 @@ function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise(
   s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('Nu am putut încărca generatorul Excel.'));document.head.appendChild(s)})}
 const dRo=d=>d.split('-').reverse().join('.');
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-$('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),s=$('xS').value,F=$('xF').value,G=$('xG').value,A=$('xA').value,B=$('xB').value;
+$('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),sel=[...document.querySelectorAll('#xSs input:checked')].map(i=>i.value),all=sel.length===SANTS.length,s=sel.length===1?sel[0]:'',F=$('xF').value,G=$('xG').value,A=$('xA').value,B=$('xB').value;
+  if(!sel.length){m.className='msg err';m.textContent='Bifează cel puțin un șantier.';return}
   if(A>B){m.className='msg err';m.textContent='„De la” trebuie să fie înainte de „Până la”.';return}
   b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
-  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);
+  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);if(!all)L=L.filter(r=>sel.includes(r.santier));
     if(!L.length){m.className='msg err';m.textContent='Nu există pontaj în perioada aleasă.';return}
     const wb=X.utils.book_new(),by={},tot=[];
     for(const r of L){const k=G==='firma'?(r.firma||'Fără firmă'):r.santier;(by[k]=by[k]||[]).push(r)}
@@ -454,13 +460,18 @@ $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),
       const pw={};for(const r of rows){const o=G==='firma'?r.santier:r.firma,k=r.nume+'|'+o;pw[k]=pw[k]||{n:r.nume,f:o,z:0,o:0};pw[k].z++;pw[k].o+=r.ore}
       for(const v of Object.values(pw).sort((a,b)=>a.n.localeCompare(b.n,'ro')))tot.push([sn,v.n,v.f,v.z,Math.round(v.o*100)/100]);
       tot.push([sn+' — total','','',rows.length,Math.round(sum*100)/100]);tot.push([])}
-    const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(s?' · șantier '+s:'')],[],G==='firma'?['Firmă','Muncitor','Șantier','Zile','Ore']:['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
+    const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(all?'':' · '+sel.join(', '))],[],G==='firma'?['Firmă','Muncitor','Șantier','Zile','Ore']:['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
     X.utils.book_append_sheet(wb,wt,'Totaluri');
-    const name='Pontaj_'+[s||'toate_santierele',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
+    const name='Pontaj_'+[all?'toate_santierele':sel.length<=3?sel.join('_'):sel.length+'_santiere',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
     saveBlob(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name);
     m.className='msg okc';m.textContent='Descărcat: '+name+' ('+L.length+' rânduri).'}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}
   finally{b&&(b.disabled=false)}};
+$('xAll').onclick=()=>document.querySelectorAll('#xSs input').forEach(i=>i.checked=true);
+$('xNone').onclick=()=>document.querySelectorAll('#xSs input').forEach(i=>i.checked=false);
+document.querySelectorAll('#expf [data-p]').forEach(b=>b.onclick=()=>{const t=new Date(),p=b.dataset.p;
+  $('xA').value=p==='tot'?'2020-01-01':p==='prec'?iso(new Date(t.getFullYear(),t.getMonth()-1,1)):iso(new Date(t.getFullYear(),t.getMonth(),1));
+  $('xB').value=p==='prec'?iso(new Date(t.getFullYear(),t.getMonth(),0)):iso(t)});
 $('delf').onsubmit=async e=>{e.preventDefault();const s=$('dS2').value,m=$('dmsg');
   if($('dC').value.trim()!==s){m.className='msg err';m.textContent='Scrie exact „'+s+'” în căsuța de confirmare.';return}
   const b=e.submitter;b&&(b.disabled=true);m.className='msg';m.textContent='Se șterge…';
