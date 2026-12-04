@@ -64,6 +64,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
 .st{width:100%;border-collapse:collapse;font-size:14px}.st th,.st td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
 .st th:first-child,.st td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
 .st td button{min-height:34px;padding:4px 8px;font-size:13px;border-radius:8px;width:100%}
+.lz td,.lz th{padding:8px 6px;border-bottom:1px solid var(--line)}.lz tr.s{cursor:pointer;font-weight:600}.lz tr.d td{font-size:13px;color:var(--mute);padding-left:16px}
 .st .ok{background:#1d7a3c;color:#fff;border-color:#1d7a3c}.st .no{background:#b3261e;color:#fff;border-color:#b3261e}.st .dum{color:var(--mute)}
 .pbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--hi);color:#17191d;font-weight:600;cursor:pointer}
 .pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:10px}
@@ -126,6 +127,10 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
   <div class="card"><div class="bar" style="margin:0 0 10px"><h2 style="flex:1;margin:0">Stare pontaj</h2><button id="stp" type="button" aria-label="Săptămâna anterioară">‹</button><button id="stn" type="button" aria-label="Săptămâna următoare">›</button></div>
    <div class="scroll"><table class="st"><thead id="sth"></thead><tbody id="stb"></tbody></table></div>
    <p class="mute" style="margin:8px 0 0">Verde = pontat (nr. oameni), roșu = lipsă. Atinge o căsuță ca să deschizi ziua respectivă.</p></div>
+  <div class="card"><div class="bar" style="margin:0 0 10px;flex-wrap:wrap"><h2 style="flex:1;margin:0">Pontaj la zi</h2>
+   <select id="lzP" style="width:auto"><option value="luna">Luna curentă</option><option value="prec">Luna trecută</option><option value="tot">De la început</option></select></div>
+   <div class="scroll"><table class="lz" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Șantier</th><th class="n">Oameni</th><th class="n">Zile-om</th><th class="n">Ore</th><th class="n">Ultima zi</th></tr></thead><tbody id="lzb"></tbody><tfoot id="lzf"></tfoot></table></div>
+   <p class="mute" style="margin:8px 0 0">Atinge un șantier ca să vezi orele fiecărui om.</p></div>
   <form class="card" id="sitef"><h2>Șantier nou</h2><div class="g4">
    <label class="f">Nume șantier<input id="sN" required maxlength="40" placeholder="ex. Trebsen"></label>
    <label class="f">Data de început<input id="sD" type="date" required></label>
@@ -365,7 +370,7 @@ const APP_LINK=location.origin+location.pathname;
 let invText='';
 function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());const t=new Date();if(!$('xB').value)$('xB').value=iso(t);if(!$('xA').value)$('xA').value=iso(new Date(t.getFullYear(),t.getMonth(),1));
   const xv=$('xS').value;$('xS').innerHTML='<option value="">Toate șantierele</option>'+SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('xS').value=xv;$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
-async function loadAdmin(){fillSites();loadFirme();loadStare();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
+async function loadAdmin(){fillSites();loadFirme();loadStare();loadLaZi();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
   catch(e){$('invl').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
@@ -401,6 +406,28 @@ $('stn').onclick=()=>{const d=new Date(stEnd+'T12:00');d.setDate(d.getDate()+7);
 $('stb').onclick=async e=>{const b=e.target.closest('button[data-s]');if(!b)return;if(dirty){sm('Salvează întâi ziua curentă.','err');return}
   day=b.dataset.d;const s=b.dataset.s;document.querySelector('nav button[data-v=pontaj]').click();
   if(s!==SANT){S.set('pj_sant',s);await login(PIN,s)}else loadDay();scrollTo(0,0)};
+
+/* pontaj la zi pe șantier */
+let lzData={};
+async function loadLaZi(){const t=new Date(),azi=iso(t),p=$('lzP').value;
+  const A=p==='tot'?'2000-01-01':p==='prec'?iso(new Date(t.getFullYear(),t.getMonth()-1,1)):iso(new Date(t.getFullYear(),t.getMonth(),1));
+  const B=p==='prec'?iso(new Date(t.getFullYear(),t.getMonth(),0)):azi;
+  $('lzb').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';$('lzf').innerHTML='';
+  try{const L=await api('apiExport',PIN,'',A,B);lzData={};
+    for(const r of L){const s=lzData[r.santier]=lzData[r.santier]||{z:0,o:0,ult:'',om:{}};s.z++;s.o+=r.ore;if(r.data>s.ult)s.ult=r.data;
+      const k=r.nume+'|'+r.firma;s.om[k]=s.om[k]||{n:r.nume,f:r.firma,z:0,o:0};s.om[k].z++;s.om[k].o+=r.ore}
+    const names=[...new Set([...SANTS,...Object.keys(lzData)])];let TZ=0,TO=0,TM=0;
+    $('lzb').innerHTML=names.map(s=>{const x=lzData[s];if(!x)return `<tr><td>${esc(s)}</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n mute">—</td></tr>`;
+      const n=Object.keys(x.om).length;TZ+=x.z;TO+=x.o;TM+=n;
+      return `<tr class="s" data-s="${esc(s)}"><td>▸ ${esc(s)}</td><td class="n">${n}</td><td class="n">${x.z}</td><td class="n">${fmt(x.o)}</td><td class="n">${dRo(x.ult)}</td></tr>`}).join('');
+    $('lzf').innerHTML=`<tr style="font-weight:700"><td>Total</td><td class="n">${TM}</td><td class="n">${TZ}</td><td class="n">${fmt(TO)}</td><td></td></tr>`}
+  catch(e){$('lzb').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
+$('lzP').onchange=loadLaZi;
+$('lzb').onclick=e=>{const tr=e.target.closest('tr.s');if(!tr)return;const s=tr.dataset.s,open=tr.nextElementSibling?.classList.contains('d');
+  [...$('lzb').querySelectorAll('tr.d')].forEach(x=>x.remove());[...$('lzb').querySelectorAll('tr.s td:first-child')].forEach(td=>td.textContent='▸ '+td.parentElement.dataset.s);
+  if(open)return;tr.firstElementChild.textContent='▾ '+s;
+  const rows=Object.values(lzData[s].om).sort((a,b)=>a.n.localeCompare(b.n,'ro'));
+  tr.insertAdjacentHTML('afterend',rows.map(o=>`<tr class="d"><td>${esc(o.n)} · ${esc(o.f)}</td><td></td><td class="n">${o.z}</td><td class="n">${fmt(o.o)}</td><td></td></tr>`).join(''))};
 
 /* export Excel */
 async function loadFirme(){try{const F=await api('apiFirme',PIN);const v=$('xF').value;
