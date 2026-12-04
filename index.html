@@ -155,7 +155,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <label class="f">Câte o foaie pe<select id="xG"><option value="santier">Șantier</option><option value="firma">Firmă</option></select></label>
    <label class="f">De la<input id="xA" type="date" required></label>
    <label class="f">Până la<input id="xB" type="date" required></label>
-   <button class="pri">Descarcă Excel</button></div>
+   <button class="pri" data-fmt="xlsx">Descarcă Excel</button><button class="pri" data-fmt="pdf">Descarcă PDF</button></div>
    <p class="mute" style="margin:8px 0 0">Fișierul are câte o foaie pentru fiecare șantier sau pentru fiecare firmă (cum alegi), plus o foaie de totaluri.</p><p class="msg" id="xmsg"></p></form>
   <form class="card" id="delf" style="border-color:var(--bad)"><h2>Șterge șantier</h2>
    <p class="mute" style="margin-top:0">Șterge definitiv șantierul, șefii lui, muncitorii, tot pontajul și invitațiile. Nu se poate anula.</p>
@@ -434,6 +434,15 @@ $('lzb').onclick=e=>{const tr=e.target.closest('tr.s');if(!tr)return;const s=tr.
   const rows=Object.values(lzData[s].om).sort((a,b)=>a.n.localeCompare(b.n,'ro'));
   tr.insertAdjacentHTML('afterend',rows.map(o=>`<tr class="d"><td>${esc(o.n)} · ${esc(o.f)}</td><td></td><td class="n">${o.z}</td><td class="n">${fmt(o.o)}</td><td></td></tr>`).join(''))};
 
+/* export PDF: biblioteci și font cu diacritice, din aplicație (merg și offline după prima folosire) */
+let pdfP=null;
+function loadPDF(){return pdfP||(pdfP=(async()=>{
+  const js=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('Nu am putut încărca generatorul PDF.'));document.head.appendChild(s)});
+  await js('lib/jspdf.umd.min.js');await js('lib/jspdf.plugin.autotable.min.js');await js('lib/pdfbuild.js');
+  const bin=async u=>{const b=new Uint8Array(await (await fetch(u)).arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return s};
+  const [fR,fB]=await Promise.all([bin('lib/dejavu.ttf'),bin('lib/dejavu-Bold.ttf')]);
+  return {jsPDF:window.jspdf.jsPDF,fR,fB}})().catch(e=>{pdfP=null;throw e}))}
+
 /* export Excel */
 async function loadFirme(){try{const F=await api('apiFirme',PIN);const v=$('xF').value;
   $('xF').innerHTML='<option value="">Toate firmele</option>'+F.map(f=>`<option>${esc(f)}</option>`).join('');$('xF').value=v}catch(e){}}
@@ -445,9 +454,10 @@ $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),
   if(!sel.length){m.className='msg err';m.textContent='Bifează cel puțin un șantier.';return}
   if(A>B){m.className='msg err';m.textContent='„De la” trebuie să fie înainte de „Până la”.';return}
   b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
-  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);if(!all)L=L.filter(r=>sel.includes(r.santier));
+  const fmtX=(b&&b.dataset.fmt)||'xlsx';
+  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),fmtX==='pdf'?loadPDF():loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);if(!all)L=L.filter(r=>sel.includes(r.santier));
     if(!L.length){m.className='msg err';m.textContent='Nu există pontaj în perioada aleasă.';return}
-    const wb=X.utils.book_new(),by={},tot=[];
+    const wb=fmtX==='xlsx'?X.utils.book_new():null,by={},tot=[],groups=[];
     for(const r of L){const k=G==='firma'?(r.firma||'Fără firmă'):r.santier;(by[k]=by[k]||[]).push(r)}
     const used=new Set(),sheetName=n=>{let b=(n||'Fără șantier').replace(/[\[\]:*?\/\\]/g,' ').slice(0,28),x=b,i=2;while(used.has(x.toLowerCase()))x=b+' '+i++;used.add(x.toLowerCase());return x};
     for(const sn of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ro'))){
@@ -455,11 +465,15 @@ $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),
       const aoa=[['Data','Ziua','Muncitor','Firmă','Șantier','Tip','Început','Sfârșit','Pauză (min)','Ore','Observații','Salvat de','Actualizat']];
       for(const r of rows)aoa.push([dRo(r.data),ZI[new Date(r.data+'T12:00').getDay()],r.nume,r.firma,r.santier,r.tip,r.start,r.stop,r.pauza,r.ore,r.obs,r.sef,r.act]);
       const sum=rows.reduce((t,r)=>t+r.ore,0);aoa.push([]);aoa.push(['TOTAL','','','','','','','','',Math.round(sum*100)/100]);
-      const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[10,10,24,14,16,12,8,8,10,8,30,18,16].map(w=>({wch:w}));ws['!autofilter']={ref:'A1:M'+(rows.length+1)};
-      X.utils.book_append_sheet(wb,ws,sheetName(sn));
+      groups.push([sn,rows]);if(fmtX==='xlsx'){const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[10,10,24,14,16,12,8,8,10,8,30,18,16].map(w=>({wch:w}));ws['!autofilter']={ref:'A1:M'+(rows.length+1)};
+      X.utils.book_append_sheet(wb,ws,sheetName(sn))}
       const pw={};for(const r of rows){const o=G==='firma'?r.santier:r.firma,k=r.nume+'|'+o;pw[k]=pw[k]||{n:r.nume,f:o,z:0,o:0};pw[k].z++;pw[k].o+=r.ore}
       for(const v of Object.values(pw).sort((a,b)=>a.n.localeCompare(b.n,'ro')))tot.push([sn,v.n,v.f,v.z,Math.round(v.o*100)/100]);
       tot.push([sn+' — total','','',rows.length,Math.round(sum*100)/100]);tot.push([])}
+    const sub=dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(all?'':' · '+sel.join(', '));
+    const base='Pontaj_'+[all?'toate_santierele':sel.length<=3?sel.join('_'):sel.length+'_santiere',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B;
+    if(fmtX==='pdf'){const doc=buildPontajPdf(X.jsPDF,X.fR,X.fB,groups,tot,{titlu:'Pontaj ROSILO AUTOMATIC',sub,G},ZI,dRo);
+      saveBlob(doc.output('blob'),base+'.pdf');m.className='msg okc';m.textContent='Descărcat: '+base+'.pdf ('+L.length+' rânduri).';return}
     const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(all?'':' · '+sel.join(', '))],[],G==='firma'?['Firmă','Muncitor','Șantier','Zile','Ore']:['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
     X.utils.book_append_sheet(wb,wt,'Totaluri');
     const name='Pontaj_'+[all?'toate_santierele':sel.length<=3?sel.join('_'):sel.length+'_santiere',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
