@@ -183,10 +183,15 @@ const ZI=['duminică','luni','marți','miercuri','joi','vineri','sâmbătă'];
 const S={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
 class AppErr extends Error{}           // eroare de la server (PIN greșit etc.)
-async function api(fn,...args){         // NetworkError = fără semnal
-  let r;
-  try{r=await fetch(API_URL,{method:'POST',body:JSON.stringify({fn,args}),redirect:'follow'})}catch(e){throw new TypeError('offline')}
-  let j;try{j=await r.json()}catch(e){throw new TypeError('offline')}
+/* Google lasă uneori câte o cerere „agățată” zeci de secunde. Citirile se reîncearcă automat după câteva secunde;
+   scrierile au doar o limită de timp (salvarea zilei intră atunci în coada de pe telefon și se retrimite). */
+const CITIRI=new Set(['apiLogin','apiDay','apiMonth','apiFirme','apiInvites','apiInviteInfo','apiExport','list','get']);
+async function post(url,body,fn){const tl=CITIRI.has(fn)?[7000,12000,25000]:[fn==='upload'?120000:45000];
+  for(let i=0;i<tl.length;i++){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),tl[i]);
+    try{const r=await fetch(url,{method:'POST',body,redirect:'follow',signal:ac.signal});const j=await r.json();clearTimeout(to);return j}
+    catch(e){clearTimeout(to);if(i===tl.length-1||!navigator.onLine)throw new TypeError('offline')}}}
+async function api(fn,...args){         // TypeError = fără semnal / fără răspuns
+  const j=await post(API_URL,JSON.stringify({fn,args}),fn);
   if(!j.ok)throw new AppErr(j.error||'Eroare');return j.data}
 const offline=e=>e instanceof TypeError;
 
@@ -304,9 +309,8 @@ $('remb').onclick=()=>{if(dirty){sm('Salvează întâi ziua curentă.','err');re
 
 /* ---------- poze (Drive-ul partajat al firmei, prin scriptul de poze) ---------- */
 const PHOTO_URL='https://script.google.com/macros/s/AKfycbwHPxkkQgnbnrmkXeiaKAd0zL1zCLfq-wms6jSJd_kecaxlAPuelHuqp8SKNCGJjEqR/exec',MAX_POZE=10;
-async function papi(fn,extra,sant){let r;
-  try{r=await fetch(PHOTO_URL,{method:'POST',body:JSON.stringify({fn,pin:PIN,santier:sant||SANT,...extra})})}catch(e){throw new TypeError('offline')}
-  let j;try{j=await r.json()}catch(e){throw new TypeError('offline')}
+async function papi(fn,extra,sant){
+  const j=await post(PHOTO_URL,JSON.stringify({fn,pin:PIN,santier:sant||SANT,...extra}),fn);
   if(!j.ok)throw new AppErr(j.error||'Eroare');return j.data}
 let idbP=null;
 function idb(){return idbP||(idbP=new Promise((ok,ko)=>{const r=indexedDB.open('pontaj',1);r.onupgradeneeded=()=>r.result.createObjectStore('poze',{keyPath:'k',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
