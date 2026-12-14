@@ -47,7 +47,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
 .tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--hi);color:#17191d;margin-left:4px}
 .ore{font-family:"Barlow Condensed",system-ui;font-weight:800;font-size:26px;text-align:right}
 .row.off .t,.row.off .ore{opacity:.3}
-.obs{grid-column:2/-1}.obs input{min-height:38px;font-size:15px}
+.obs{grid-column:2/-1}.obs input,.obs select{min-height:38px;font-size:15px}
 .mute{color:var(--mute);font-size:14px}
 .save{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--bg);padding:12px max(4vw,16px) calc(12px + env(safe-area-inset-bottom))}
 .save .in{max-width:900px;margin:auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
@@ -123,7 +123,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
  <section id="v-raport" hidden>
   <div class="bar"><input type="month" id="mp" style="width:auto"></div>
   <div class="kpi"><div><div class="big" id="kO">0</div><div class="mute">ore</div></div><div><div class="big" id="kZ">0</div><div class="mute">zile-om</div></div><div><div class="big" id="kM">0</div><div class="mute">oameni</div></div></div>
-  <div class="card"><table><thead><tr><th>Muncitor</th><th>Firmă</th><th class="n">Zile</th><th class="n">Ore</th></tr></thead><tbody id="rb"></tbody></table></div>
+  <div class="card"><table><thead><tr><th>Muncitor</th><th>Firmă</th><th class="n">Zile</th><th class="n">Ore</th><th>Absențe</th></tr></thead><tbody id="rb"></tbody></table></div>
  </section>
  <section id="v-admin" hidden class="adm">
   <div class="card"><div class="bar" style="margin:0 0 10px"><h2 style="flex:1;margin:0">Stare pontaj</h2><button id="stp" type="button" aria-label="Săptămâna anterioară">‹</button><button id="stn" type="button" aria-label="Săptămâna următoare">›</button></div>
@@ -206,7 +206,7 @@ function net(msg){const n=Q().length,el=$('net');
 let flushing=false;
 async function flush(){flushPoze();if(flushing||!PIN||!Q().length)return;flushing=true;
   try{for(const it of Q()){
-      try{await api('apiSaveDay',PIN,it.day,it.list,it.sant);S.set('pj_queue',Q().filter(x=>!(x.sant===it.sant&&x.day===it.day)));
+      try{await api('apiSaveDay',PIN,it.day,it.list,it.sant,true);S.set('pj_queue',Q().filter(x=>!(x.sant===it.sant&&x.day===it.day)));
         if(it.sant===SANT&&it.day===day&&!dirty)loadDay()}
       catch(e){if(offline(e))break;net('Un pontaj salvat pe telefon a fost refuzat: '+e.message);break}}}
   finally{flushing=false;net()}}
@@ -242,30 +242,35 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const v=b.data
 const sm=(t,c)=>{$('sm').className='msg '+(c||'');$('sm').textContent=t||''};
 async function loadDay(){loadPoze();$('cmsg').textContent='';$('dpick').max=MASTER?'':iso(new Date());$('pzf').disabled=viitor();$('pzf').parentElement.style.opacity=viitor()?.45:'';const d=new Date(day+'T12:00');$('dlabel').textContent=ZI[d.getDay()]+', '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'long'});$('dpick').value=day;
   const key='pj_day_'+SANT+'_'+day,q=Q().find(x=>x.sant===SANT&&x.day===day);sm('');
-  if(q){pendingDay=true;setDay(q.list.filter(x=>x.prez).map(x=>({...x,act:'pe telefon',sef:'netrimis'})));sm('Salvat pe telefon, netrimis încă.');return}
+  if(q){pendingDay=true;setDay(q.list.filter(x=>x.prez).map(x=>({...x,act:'pe telefon',sef:'netrimis'})),q.list.filter(x=>!x.prez&&x.abs).map(x=>({id:x.id,nume:x.nume,motiv:x.abs})));sm('Salvat pe telefon, netrimis încă.');return}
   pendingDay=false;const c=S.get(key);
-  if(c)setDay(c);else $('list').innerHTML='<p class="mute">Se încarcă…</p>';
-  try{const L=await api('apiDay',PIN,day,SANT);S.set(key,L);if(!dirty&&!Q().find(x=>x.sant===SANT&&x.day===day))setDay(L)}
-  catch(e){if(offline(e)){if(!c)setDay([]);net()}else $('list').innerHTML='<p class="msg err">'+esc(e.message)+'</p>'}}
-function setDay(list){dayE=new Map(list.map(x=>[x.id,x]));draft=new Map();
-  const ids=new Set(workers.filter(w=>w.activ).map(w=>w.id));for(const id of dayE.keys())ids.add(id);
-  for(const id of ids){const x=dayE.get(id);draft.set(id,x?{prez:true,start:x.start,stop:x.stop,pauza:x.pauza,obs:x.obs||''}:{prez:false,start:cfg.start,stop:cfg.stop,pauza:cfg.pauza,obs:''})}
+  if(c)setDay(...ndz(c));else $('list').innerHTML='<p class="mute">Se încarcă…</p>';
+  try{const L=await api('apiDay',PIN,day,SANT,true);S.set(key,L);if(!dirty&&!Q().find(x=>x.sant===SANT&&x.day===day))setDay(...ndz(L))}
+  catch(e){if(offline(e)){if(!c)setDay([],[]);net()}else $('list').innerHTML='<p class="msg err">'+esc(e.message)+'</p>'}}
+/* absențe: motiv opțional la omul nebifat (nu intră în ore) */
+const MOT={CO:'Concediu odihnă',CM:'Concediu medical',CFP:'Fără plată',NEM:'Nemotivat'};
+const ndz=x=>Array.isArray(x)?[x,[]]:[x.L||[],x.abs||[]];   // răspuns vechi (listă) sau nou ({L,abs})
+let dayA=[];
+function setDay(list,abs=dayA){dayA=abs;dayE=new Map(list.map(x=>[x.id,x]));draft=new Map();const am=new Map(abs.map(x=>[x.id,x.motiv]));
+  const ids=new Set(workers.filter(w=>w.activ).map(w=>w.id));for(const id of dayE.keys())ids.add(id);for(const id of am.keys())ids.add(id);
+  for(const id of ids){const x=dayE.get(id);draft.set(id,x?{prez:true,start:x.start,stop:x.stop,pauza:x.pauza,obs:x.obs||'',abs:''}:{prez:false,start:cfg.start,stop:cfg.stop,pauza:cfg.pauza,obs:'',abs:am.get(id)||''})}
   dirty=false;render();const l=list.map(x=>(x.act||'')+' · '+(x.sef||'')).sort().pop();$('last').textContent=list.length&&l?'Ultima salvare: '+l:'Ziua nu a fost pontată încă.'}
 const viitor=()=>!MASTER&&day>iso(new Date());
 const locked=()=>viitor()||(!MASTER&&(Date.parse(iso(new Date()))-Date.parse(day))/864e5>LOCKN);
-const wOf=id=>workers.find(w=>w.id===id)||{id,nume:dayE.get(id)?.nume||'?',firma:dayE.get(id)?.firma||'',tip:''};
+const wOf=id=>workers.find(w=>w.id===id)||{id,nume:dayE.get(id)?.nume||dayA.find(x=>x.id===id)?.nume||'?',firma:dayE.get(id)?.firma||'',tip:''};
 function render(){const L=locked(),dis=L?' disabled':'';$('apply').disabled=L;$('caieri').disabled=L;$('toti').disabled=L;const ws=[...draft.keys()].map(wOf).sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
   $('list').innerHTML=ws.length?ws.map(w=>{const r=draft.get(w.id);return `<div class="row${r.prez?'':' off'}" data-id="${esc(w.id)}">
    <label class="who"><input type="checkbox" data-f="prez"${r.prez?' checked':''}${dis}><span><span class="nm">${esc(w.nume)}</span>${w.tip==='subcontractor'?'<span class="tag">sub</span>':''}<br><span class="fm">${esc(w.firma)}</span></span></label>
    <input class="t" type="time" data-f="start" value="${esc(r.start)}" aria-label="Început"${dis}><input class="t" type="time" data-f="stop" value="${esc(r.stop)}" aria-label="Sfârșit"${dis}>
    <input class="t" type="number" min="0" step="5" data-f="pauza" value="${esc(r.pauza)}" aria-label="Pauză"${dis}><div class="ore">${r.prez?fmt(hrs(r.start,r.stop,r.pauza)):'–'}</div>
-   <div class="obs"><input data-f="obs" placeholder="Observații" value="${esc(r.obs)}" maxlength="200"${dis}></div></div>`}).join(''):'<p class="mute">Adaugă oamenii în tab-ul Echipă.</p>';tot();
+   <div class="obs">${r.prez?`<input data-f="obs" placeholder="Observații" value="${esc(r.obs)}" maxlength="200"${dis}>`:
+     `<select data-f="abs" aria-label="Motiv absență"${dis}><option value="">Absent — motiv (opțional)</option>${Object.entries(MOT).map(([k,v])=>`<option value="${k}"${r.abs===k?' selected':''}>${v}</option>`).join('')}</select>`}</div></div>`}).join(''):'<p class="mute">Adaugă oamenii în tab-ul Echipă.</p>';tot();
   if(L)sm(viitor()?'Nu poți ponta în avans.':'Zi blocată — mai veche de '+LOCKN+' zile. Doar contul master o mai poate corecta.','err')}
 function tot(){let h=0,n=0;for(const r of draft.values())if(r.prez){n++;h+=hrs(r.start,r.stop,r.pauza)}
   $('tot').textContent=fmt(h)+' ore · '+n+(n===1?' om':' oameni');$('save').disabled=!dirty||busy||locked();if(dirty&&!busy)sm('Modificări nesalvate')}
 $('list').addEventListener('input',e=>{const f=e.target.dataset.f,row=e.target.closest('.row');if(!f||!row)return;const r=draft.get(row.dataset.id);
   r[f]=f==='prez'?e.target.checked:f==='pauza'?Math.max(0,+e.target.value||0):e.target.value;row.classList.toggle('off',!r.prez);
-  row.querySelector('.ore').textContent=r.prez?fmt(hrs(r.start,r.stop,r.pauza)):'–';dirty=true;tot()});
+  row.querySelector('.ore').textContent=r.prez?fmt(hrs(r.start,r.stop,r.pauza)):'–';dirty=true;tot();if(f==='prez')render()});
 $('apply').onclick=()=>{for(const r of draft.values())if(r.prez){r.start=$('dS').value;r.stop=$('dE').value;r.pauza=Math.max(0,+$('dP').value||0)}dirty=true;render()};
 $('toti').onclick=()=>{for(const r of draft.values())r.prez=true;dirty=true;$('cmsg').textContent='Toți bifați — debifează pe cine lipsește.';render()};
 $('caieri').onclick=async()=>{const b=$('caieri');b.disabled=true;$('cmsg').textContent='Caut ultima zi pontată…';
@@ -284,11 +289,11 @@ const go=n=>{if(dirty){sm('Salvează întâi ziua curentă.','err');return}const
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 $('dpick').onchange=e=>{if(dirty){e.target.value=day;go(0);return}if(e.target.value){day=e.target.value;loadDay()}};
 $('save').onclick=async()=>{
-  const list=[...draft].map(([id,r])=>({id,...r,nume:wOf(id).nume}));
+  const list=[...draft].map(([id,r])=>({id,...r,abs:r.prez?'':(r.abs||''),nume:wOf(id).nume}));
   const bad=list.find(x=>x.prez&&(mins(x.start)==null||mins(x.stop)==null));if(bad){sm('Lipsește ora pentru '+bad.nume,'err');return}
   busy=true;tot();sm('Se salvează…');
-  try{const L=await api('apiSaveDay',PIN,day,list,SANT);S.set('pj_day_'+SANT+'_'+day,L);
-    S.set('pj_queue',Q().filter(x=>!(x.sant===SANT&&x.day===day)));net();setDay(L);sm('Salvat ✓','okc');if(day===prevDay)checkPrev()}
+  try{const L=await api('apiSaveDay',PIN,day,list,SANT,true);S.set('pj_day_'+SANT+'_'+day,L);
+    S.set('pj_queue',Q().filter(x=>!(x.sant===SANT&&x.day===day)));net();setDay(...ndz(L));sm('Salvat ✓','okc');if(day===prevDay)checkPrev()}
   catch(e){if(offline(e)){qPut({sant:SANT,day,list,ts:Date.now()});dirty=false;if(day===prevDay)$('rem').hidden=true;sm('Salvat pe telefon ✓ — se trimite când ai semnal.','okc')}
     else sm(e.message,'err')}
   busy=false;tot()};
@@ -364,14 +369,16 @@ $('wl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;b.disa
   catch(x){b.disabled=false;emsg(offline(x)?'Modificarea echipei are nevoie de internet.':x.message)}};
 
 /* ---------- raport (cere internet) ---------- */
+const absTxt=a=>Object.keys(MOT).filter(k=>a&&a[k]).map(k=>k+' '+a[k]).join(' · ');
 $('mp').onchange=loadMonth;
-async function loadMonth(){$('rb').innerHTML='<tr><td colspan="4" class="mute">Se încarcă…</td></tr>';
-  try{const L=await api('apiMonth',PIN,$('mp').value,SANT),by=new Map();
-    for(const d of L){const o=by.get(d.id)||{nume:d.nume,firma:d.firma,z:0,o:0};o.z++;o.o+=d.ore;by.set(d.id,o)}
+async function loadMonth(){$('rb').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
+  try{const [L,AB]=ndz(await api('apiMonth',PIN,$('mp').value,SANT,true)),by=new Map();
+    for(const d of L){const o=by.get(d.id)||{nume:d.nume,firma:d.firma,z:0,o:0,a:{}};o.z++;o.o+=d.ore;by.set(d.id,o)}
+    for(const d of AB){const o=by.get(d.id)||{nume:d.nume,firma:d.firma,z:0,o:0,a:{}};o.a[d.motiv]=(o.a[d.motiv]||0)+1;by.set(d.id,o)}
     const R=[...by.values()].sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
     $('kO').textContent=fmt(R.reduce((s,r)=>s+r.o,0));$('kZ').textContent=R.reduce((s,r)=>s+r.z,0);$('kM').textContent=R.length;
-    $('rb').innerHTML=R.length?R.map(r=>`<tr><td>${esc(r.nume)}</td><td>${esc(r.firma)}</td><td class="n">${r.z}</td><td class="n">${fmt(r.o)}</td></tr>`).join(''):'<tr><td colspan="4" class="mute">Nimic pontat în luna asta.</td></tr>'}
-  catch(e){$('rb').innerHTML='<tr><td colspan="4" class="msg err">'+esc(offline(e)?'Raportul are nevoie de internet.':e.message)+'</td></tr>'}}
+    $('rb').innerHTML=R.length?R.map(r=>`<tr><td>${esc(r.nume)}</td><td>${esc(r.firma)}</td><td class="n">${r.z}</td><td class="n">${fmt(r.o)}</td><td>${esc(absTxt(r.a))}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nimic pontat în luna asta.</td></tr>'}
+  catch(e){$('rb').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Raportul are nevoie de internet.':e.message)+'</td></tr>'}}
 
 /* ---------- admin (doar master) ---------- */
 const APP_LINK=location.origin+location.pathname;
@@ -459,8 +466,13 @@ $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),
   if(A>B){m.className='msg err';m.textContent='„De la” trebuie să fie înainte de „Până la”.';return}
   b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
   const fmtX=(b&&b.dataset.fmt)||'xlsx';
-  try{let [L,X]=await Promise.all([api('apiExport',PIN,s,A,B),fmtX==='pdf'?loadPDF():loadXLSX()]);if(F)L=L.filter(r=>r.firma===F);if(!all)L=L.filter(r=>sel.includes(r.santier));
-    if(!L.length){m.className='msg err';m.textContent='Nu există pontaj în perioada aleasă.';return}
+  try{let [R,X]=await Promise.all([api('apiExport',PIN,s,A,B,true),fmtX==='pdf'?loadPDF():loadXLSX()]);let [L,AB]=ndz(R);
+    if(F){L=L.filter(r=>r.firma===F);AB=AB.filter(r=>r.firma===F)}if(!all){L=L.filter(r=>sel.includes(r.santier));AB=AB.filter(r=>sel.includes(r.santier))}
+    AB.sort((a,b)=>a.data.localeCompare(b.data)||a.nume.localeCompare(b.nume,'ro'));
+    const absRows=AB.map(r=>[dRo(r.data),ZI[new Date(r.data+'T12:00').getDay()],r.nume,r.firma,r.santier,MOT[r.motiv]||r.motiv,r.sef]);
+    const ap={};for(const r of AB){const k=r.nume+'|'+r.firma;ap[k]=ap[k]||{n:r.nume,f:r.firma};ap[k][r.motiv]=(ap[k][r.motiv]||0)+1}
+    const absSum=Object.values(ap).sort((a,b)=>a.n.localeCompare(b.n,'ro')).map(o=>[o.n,o.f,...Object.keys(MOT).map(k=>o[k]||0)]);
+    if(!L.length&&!AB.length){m.className='msg err';m.textContent='Nu există pontaj în perioada aleasă.';return}
     const wb=fmtX==='xlsx'?X.utils.book_new():null,by={},tot=[],groups=[];
     for(const r of L){const k=G==='firma'?(r.firma||'Fără firmă'):r.santier;(by[k]=by[k]||[]).push(r)}
     const used=new Set(),sheetName=n=>{let b=(n||'Fără șantier').replace(/[\[\]:*?\/\\]/g,' ').slice(0,28),x=b,i=2;while(used.has(x.toLowerCase()))x=b+' '+i++;used.add(x.toLowerCase());return x};
@@ -476,10 +488,12 @@ $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),
       tot.push([sn+' — total','','',rows.length,Math.round(sum*100)/100]);tot.push([])}
     const sub=dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(all?'':' · '+sel.join(', '));
     const base='Pontaj_'+[all?'toate_santierele':sel.length<=3?sel.join('_'):sel.length+'_santiere',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B;
-    if(fmtX==='pdf'){const doc=buildPontajPdf(X.jsPDF,X.fR,X.fB,groups,tot,{titlu:'Pontaj ROSILO AUTOMATIC',sub,G},ZI,dRo);
+    if(fmtX==='pdf'){const doc=buildPontajPdf(X.jsPDF,X.fR,X.fB,groups,tot,{titlu:'Pontaj ROSILO AUTOMATIC',sub,G,absRows,absSum,absHead:Object.values(MOT)},ZI,dRo);
       saveBlob(doc.output('blob'),base+'.pdf');m.className='msg okc';m.textContent='Descărcat: '+base+'.pdf ('+L.length+' rânduri).';return}
     const wt=X.utils.aoa_to_sheet([['Totaluri '+dRo(A)+' – '+dRo(B)+(F?' · firma '+F:'')+(all?'':' · '+sel.join(', '))],[],G==='firma'?['Firmă','Muncitor','Șantier','Zile','Ore']:['Șantier','Muncitor','Firmă','Zile','Ore'],...tot]);wt['!cols']=[{wch:22},{wch:24},{wch:14},{wch:6},{wch:8}];
     X.utils.book_append_sheet(wb,wt,'Totaluri');
+    if(AB.length){const wa=X.utils.aoa_to_sheet([['Absențe '+sub],[],['Muncitor','Firmă',...Object.values(MOT)],...absSum,[],['Data','Ziua','Muncitor','Firmă','Șantier','Motiv','Salvat de'],...absRows]);
+      wa['!cols']=[10,10,24,14,16,18,18].map(w=>({wch:w}));X.utils.book_append_sheet(wb,wa,'Absențe')}
     const name='Pontaj_'+[all?'toate_santierele':sel.length<=3?sel.join('_'):sel.length+'_santiere',F].filter(Boolean).join('_').replace(/[^\w\-]+/g,'_')+'_'+A+'_'+B+'.xlsx';
     saveBlob(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name);
     m.className='msg okc';m.textContent='Descărcat: '+name+' ('+L.length+' rânduri).'}
