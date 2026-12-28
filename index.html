@@ -138,7 +138,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
     <label class="f">Tip<select id="pT"><option value="angajat">Angajat</option><option value="subcontractor">Subcontractor</option></select></label>
     <label class="f">Șantier<select id="pS"></select></label><button class="pri">Adaugă om</button></form>
    <div class="bar" style="margin:14px 0 6px;flex-wrap:wrap"><label class="f" style="margin:0">Arată<select id="pFl" style="width:auto"></select></label><span class="mute" id="pCnt"></span></div>
-   <div class="scroll"><table><thead><tr><th style="width:36px"><input type="checkbox" id="pAll" aria-label="Bifează toți"></th><th>Nume</th><th>Firmă</th><th>Șantier</th><th class="n">Lei/oră</th><th></th></tr></thead><tbody id="pl"></tbody></table></div>
+   <div class="scroll"><table><thead><tr><th style="width:36px"><input type="checkbox" id="pAll" aria-label="Bifează toți"></th><th>Nume</th><th>Firmă</th><th>Șantier</th><th class="n">Plată</th><th></th></tr></thead><tbody id="pl"></tbody></table></div>
    <div class="g3" style="margin-top:10px"><label class="f">Mută oamenii bifați pe<select id="pTo"></select></label><span></span><button type="button" class="pri" id="pMv">Mută</button></div>
    <p class="mute" style="margin:6px 0 0">Un om e pe un singur șantier o dată. Când îl muți, pontajul de până atunci rămâne pe șantierul vechi. Tariful îl vezi doar tu (contul master).</p>
    <p class="msg" id="pmsg"></p></div>
@@ -487,7 +487,7 @@ async function loadPeople(){try{PEOPLE=await api('apiPeople',PIN);renderPeople()
 function renderPeople(){const byN=(a,b)=>a.nume.localeCompare(b.nume,'ro'),fv=$('pFl').value||'*';
   $('pFl').innerHTML=`<option value="*">Toți</option><option value="-">Nealocați</option>`+SANTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');$('pFl').value=[...$('pFl').options].some(o=>o.value===fv)?fv:'*';
   const f=$('pFl').value,L=PEOPLE.filter(p=>f==='*'||(f==='-'?!p.santier:p.santier===f)).sort(byN);
-  $('pl').innerHTML=L.length?L.map(p=>`<tr data-id="${esc(p.id)}"${p.activ?'':' style="opacity:.5"'}><td><input type="checkbox" class="pk" style="width:20px;height:20px;min-height:0"></td><td>${esc(p.nume)}${p.tip==='subcontractor'?'<span class="tag">sub</span>':''} <button type="button" class="mini" data-ren="1" title="Redenumește" aria-label="Redenumește ${esc(p.nume)}">✎</button></td><td>${esc(p.firma)}</td><td>${p.santier?esc(p.santier):'<span class="mute">nealocat</span>'}</td><td class="n" style="white-space:nowrap">${p.tarif!=null?fmt(p.tarif):'<span class="mute">—</span>'} <button type="button" class="mini" data-rate="1" title="Setează tariful">lei</button></td><td class="n"><button type="button" class="mini">${p.activ?'Dezactivează':'Reactivează'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="mute">Nimeni aici.</td></tr>';
+  $('pl').innerHTML=L.length?L.map(p=>`<tr data-id="${esc(p.id)}"${p.activ?'':' style="opacity:.5"'}><td><input type="checkbox" class="pk" style="width:20px;height:20px;min-height:0"></td><td>${esc(p.nume)}${p.tip==='subcontractor'?'<span class="tag">sub</span>':''} <button type="button" class="mini" data-ren="1" title="Redenumește" aria-label="Redenumește ${esc(p.nume)}">✎</button></td><td>${esc(p.firma)}</td><td>${p.santier?esc(p.santier):'<span class="mute">nealocat</span>'}</td><td class="n" style="white-space:nowrap">${p.tarif!=null?fmt(p.tarif)+(p.tarifTip==='luna'?' /lună':' /oră'):'<span class="mute">—</span>'} <button type="button" class="mini" data-rate="1" title="Setează plata">lei</button></td><td class="n"><button type="button" class="mini">${p.activ?'Dezactivează':'Reactivează'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="mute">Nimeni aici.</td></tr>';
   $('pCnt').textContent=L.length+(L.length===1?' om':' oameni');$('pAll').checked=false;
   const ps=$('pS').value,pt=$('pTo').value;$('pS').innerHTML=siteOpts(ps);$('pTo').innerHTML=siteOpts(pt);
   $('sO').innerHTML=PEOPLE.filter(p=>p.activ).sort(byN).map(p=>`<label><input type="checkbox" value="${esc(p.id)}">${esc(p.nume)}${p.santier?` <small class="mute">(${esc(p.santier)})</small>`:''}</label>`).join('')||'<span class="mute">Adaugă întâi oameni în lista de mai sus.</span>';
@@ -506,12 +506,19 @@ $('pl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     b.disabled=true;pmsg('Se redenumește…');
     try{PEOPLE=await api('apiRenamePerson',PIN,id,n);renderPeople();pmsg('„'+p.nume+'” a devenit „'+n.trim()+'”.','okc');refreshTeam()}
     catch(x){b.disabled=false;pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}return}
-  if(b.dataset.rate){const id=b.closest('tr').dataset.id,p=PEOPLE.find(x=>x.id===id);if(!p)return;
-    const t=prompt('Tarif pe oră (lei) pentru '+p.nume+':'+(p.tarif!=null?'\nAcum: '+fmt(p.tarif)+' lei/oră din '+dRo(p.tarifDela):''),p.tarif!=null?String(p.tarif).replace('.',','):'');if(t==null||!t.trim())return;
-    const d0=new Date(),d=prompt('Valabil de la data (ZZ.LL.AAAA):\nOrele de dinainte rămân la tariful vechi.',dRo(iso(new Date(d0.getFullYear(),d0.getMonth(),1))));if(d==null)return;
-    const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(d.trim());if(!m){pmsg('Data trebuie scrisă ZZ.LL.AAAA.','err');return}
-    b.disabled=true;pmsg('Se salvează tariful…');
-    try{const r=await api('apiSetRate',PIN,id,t.trim(),m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'));PEOPLE=r.people;renderPeople();pmsg(p.nume+': '+t.trim()+' lei/oră de la '+d.trim()+'.','okc')}
+  if(b.dataset.rate){const tr0=b.closest('tr'),id=tr0.dataset.id,p=PEOPLE.find(x=>x.id===id);if(!p)return;
+    document.querySelectorAll('#pl tr.rated').forEach(x=>x.remove());const d0=new Date();
+    const ed=document.createElement('tr');ed.className='rated';ed.innerHTML=`<td colspan="6"><div class="g4" style="padding:6px 0">
+      <label class="f">Plată pentru ${esc(p.nume)}<select data-k="tip"><option value="ora"${p.tarifTip!=='luna'?' selected':''}>Pe oră (lei/oră)</option><option value="luna"${p.tarifTip==='luna'?' selected':''}>Salariu fix lunar (lei/lună)</option></select></label>
+      <label class="f">Sumă (lei)<input data-k="suma" inputmode="decimal" value="${p.tarif!=null?String(p.tarif).replace('.',','):''}"></label>
+      <label class="f">Valabil de la<input data-k="dela" type="date" value="${iso(new Date(d0.getFullYear(),d0.getMonth(),1))}"></label>
+      <button type="button" class="pri" data-save="1">Salvează plata</button></div>
+      <small class="mute">${p.tarif!=null?'Acum: '+esc(fmt(p.tarif))+(p.tarifTip==='luna'?' lei/lună':' lei/oră')+' din '+dRo(p.tarifDela)+'. ':''}Ce e înainte de data aleasă rămâne la plata veche.</small></td>`;
+    tr0.after(ed);ed.querySelector('[data-k=suma]').focus();return}
+  if(b.dataset.save){const ed=b.closest('tr'),id=ed.previousElementSibling.dataset.id,p=PEOPLE.find(x=>x.id===id),q=k=>ed.querySelector(`[data-k=${k}]`).value;
+    if(!q('suma').trim()||!q('dela')){pmsg('Scrie suma și data.','err');return}
+    b.disabled=true;pmsg('Se salvează…');
+    try{const r=await api('apiSetRate',PIN,id,q('suma').trim(),q('dela'),q('tip'));PEOPLE=r.people;renderPeople();pmsg(p.nume+': '+q('suma').trim()+(q('tip')==='luna'?' lei/lună (fix)':' lei/oră')+' de la '+dRo(q('dela'))+'.','okc')}
     catch(x){b.disabled=false;pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}return}
   b.disabled=true;
   try{await api('apiToggleWorker',PIN,b.closest('tr').dataset.id,SANT);await loadPeople();refreshTeam()}
@@ -533,22 +540,30 @@ $('evf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,fe=(b&&b.data
     let [L,AB]=ndz(R);if(O!=='*'){L=L.filter(r=>r.id===O);AB=AB.filter(r=>r.id===O)}
     const FF=$('eF').value;if(FF){L=L.filter(r=>r.firma===FF);AB=AB.filter(r=>r.firma===FF)}
     const tr={};TT.forEach(t=>(tr[t.id]=tr[t.id]||[]).push(t));Object.values(tr).forEach(v=>v.sort((a,b)=>a.dela.localeCompare(b.dela)));
-    const rate=(id,d)=>{let v=null;for(const t of tr[id]||[])if(t.dela<=d)v=t.tarif;return v};
-    const by={},get=r=>by[r.id||r.nume]=by[r.id||r.nume]||{n:r.nume,f:r.firma,z:0,o:0,s:{},a:{},lei:0,fara:0,t:new Set()};
+    const rate=(id,d)=>{let v=null;for(const t of tr[id]||[])if(t.dela<=d)v=t;return v};
+    const by={},get=r=>by[r.id||r.nume]=by[r.id||r.nume]||{n:r.nume,f:r.firma,z:0,o:0,s:{},a:{},lei:0,fara:0,t:new Set(),fix:[]};
     for(const r of L){const p=get(r),t=rate(r.id,r.data);p.z++;p.o+=r.ore;const s=p.s[r.santier]=p.s[r.santier]||{z:0,o:0};s.z++;s.o+=r.ore;
-      r.tarif=t;r.lei=t==null?null:Math.round(r.ore*t*100)/100;if(t==null)p.fara+=r.ore;else{p.lei+=r.lei;p.t.add(t)}}
+      if(t&&t.tip==='luna'){r.tarif='fix';r.lei=''}
+      else{r.tarif=t?t.tarif:null;r.lei=t==null?null:Math.round(r.ore*t.tarif*100)/100;if(t==null)p.fara+=r.ore;else{p.lei+=r.lei;p.t.add(fmt(t.tarif)+'/oră')}}}
+    // salariu fix: suma lunară întreagă pentru fiecare lună din perioadă (și pentru cine n-a fost pontat)
+    const PP=(await api('apiPeople',PIN)).filter(x=>(O==='*'||x.id===O)&&(!FF||x.firma===FF));
+    for(const x of PP){if(!(tr[x.id]||[]).some(t=>t.tip==='luna'))continue;
+      for(let y=+A.slice(0,4),mo=+A.slice(5,7)-1;;mo++){const ms=iso(new Date(y,mo,1));if(ms>B)break;const d0=ms<A?A:ms,t=rate(x.id,d0);
+        if(t&&t.tip==='luna'){const p=get({id:x.id,nume:x.nume,firma:x.firma});p.lei+=t.tarif;p.t.add('fix '+fmt(t.tarif)+'/lună');p.fix.push({d:d0,s:t.tarif,l:ms.slice(0,7)})}}}
     for(const r of AB){const p=get(r);p.a[r.motiv]=(p.a[r.motiv]||0)+1}
     const P=Object.values(by).sort((a,b)=>a.n.localeCompare(b.n,'ro'));
     if(!P.length){m.className='msg err';m.textContent='Nimic pontat în perioada aleasă.';$('eRes').innerHTML='';return}
     const K=Object.keys(MOT),r2=x=>Math.round(x*100)/100,lei=x=>x.toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
-    const tTxt=p=>p.t.size===0?'—':p.t.size===1?fmt([...p.t][0]):'variabil';
+    const tTxt=p=>p.t.size===0?'—':[...p.t].join(', ');
     const absTx=p=>K.filter(k=>p.a[k]).map(k=>k+' '+p.a[k]).join(', ');
     const sTxt=p=>Object.keys(p.s).sort((a,b)=>a.localeCompare(b,'ro')).map(s=>s+': '+p.s[s].z+(p.s[s].z===1?' zi':' zile')).join('; ');
-    const head=['Om','Firmă','Zile','Ore','Lei/oră','Sumă (lei)','Șantiere','Absențe'];
+    const head=['Om','Firmă','Zile','Ore','Plată','Sumă (lei)','Șantiere','Absențe'];
     const rows=P.map(p=>[p.n,p.f,p.z,r2(p.o),tTxt(p),r2(p.lei),sTxt(p),absTx(p)]);
     const TZ_=P.reduce((s,p)=>s+p.z,0),TO=r2(P.reduce((s,p)=>s+p.o,0)),TL=r2(P.reduce((s,p)=>s+p.lei,0)),fara=P.filter(p=>p.fara>0).map(p=>p.n);
     rows.push(['TOTAL','',TZ_,TO,'',TL,'','']);
-    const det=[...L.map(r=>({d:r.data,n:r.nume,s:r.santier,t:r.start+'–'+r.stop,o:r.ore,tf:r.tarif,l:r.lei})),...AB.map(r=>({d:r.data,n:r.nume,s:r.santier,t:MOT[r.motiv]||r.motiv,o:'',tf:'',l:''}))]
+    const LUNI=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'];
+    const det=[...L.map(r=>({d:r.data,n:r.nume,s:r.santier,t:r.start+'–'+r.stop,o:r.ore,tf:r.tarif,l:r.lei})),
+      ...P.flatMap(p=>p.fix.map(f=>({d:f.d,n:p.n,s:'',t:'Salariu fix '+LUNI[+f.l.slice(5)-1]+' '+f.l.slice(0,4),o:'',tf:'fix',l:f.s}))),...AB.map(r=>({d:r.data,n:r.nume,s:r.santier,t:MOT[r.motiv]||r.motiv,o:'',tf:'',l:''}))]
       .sort((a,b)=>a.n.localeCompare(b.n,'ro')||a.d.localeCompare(b.d));
     const dHead=['Data','Ziua','Om','Șantier','Program / absență','Ore','Lei/oră','Sumă (lei)'];
     const dRows=det.map(r=>[dRo(r.d),ZI[new Date(r.d+'T12:00').getDay()],r.n,r.s,r.t,r.o,r.tf==null?'—':r.tf,r.l==null?'—':r.l]);
