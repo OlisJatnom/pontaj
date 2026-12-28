@@ -117,7 +117,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
  </section>
  <section id="v-echipa" hidden>
   <form class="add card" id="addf"><input id="aN" placeholder="Nume și prenume" required><input id="aF" value="ROSILO" placeholder="Firmă"><select id="aT"><option value="angajat">Angajat</option><option value="subcontractor">Subcontractor</option></select><button class="pri">Adaugă</button></form>
-  <p class="msg err" id="emsg"></p>
+  <p class="mute" id="wnote" hidden>Lista de oameni și mutarea lor pe șantiere le face contul master (Admin → Oameni).</p><p class="msg err" id="emsg"></p>
   <div class="card"><table><thead><tr><th>Nume</th><th>Firmă</th><th>Tip</th><th></th></tr></thead><tbody id="wl"></tbody></table></div>
  </section>
  <section id="v-raport" hidden>
@@ -133,13 +133,24 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <select id="lzP" style="width:auto"><option value="luna">Luna curentă</option><option value="prec">Luna trecută</option><option value="tot">De la început</option></select></div>
    <div class="scroll"><table class="lz" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Șantier</th><th class="n">Oameni</th><th class="n">Zile-om</th><th class="n">Ore</th><th class="n">Ultima zi</th></tr></thead><tbody id="lzb"></tbody><tfoot id="lzf"></tfoot></table></div>
    <p class="mute" style="margin:8px 0 0">Atinge un șantier ca să vezi orele fiecărui om.</p></div>
+  <div class="card" id="ppl"><h2>Oameni</h2>
+   <form id="pf" class="g4"><label class="f">Nume și prenume<input id="pN" required maxlength="80"></label><label class="f">Firmă<input id="pF" value="ROSILO"></label>
+    <label class="f">Tip<select id="pT"><option value="angajat">Angajat</option><option value="subcontractor">Subcontractor</option></select></label>
+    <label class="f">Șantier<select id="pS"></select></label><button class="pri">Adaugă om</button></form>
+   <div class="bar" style="margin:14px 0 6px;flex-wrap:wrap"><label class="f" style="margin:0">Arată<select id="pFl" style="width:auto"></select></label><span class="mute" id="pCnt"></span></div>
+   <div class="scroll"><table><thead><tr><th style="width:36px"><input type="checkbox" id="pAll" aria-label="Bifează toți"></th><th>Nume</th><th>Firmă</th><th>Șantier</th><th class="n">Lei/oră</th><th></th></tr></thead><tbody id="pl"></tbody></table></div>
+   <div class="g3" style="margin-top:10px"><label class="f">Mută oamenii bifați pe<select id="pTo"></select></label><span></span><button type="button" class="pri" id="pMv">Mută</button></div>
+   <p class="mute" style="margin:6px 0 0">Un om e pe un singur șantier o dată. Când îl muți, pontajul de până atunci rămâne pe șantierul vechi. Tariful îl vezi doar tu (contul master).</p>
+   <p class="msg" id="pmsg"></p></div>
   <form class="card" id="sitef"><h2>Șantier nou</h2><div class="g4">
    <label class="f">Nume șantier<input id="sN" required maxlength="40" placeholder="ex. Trebsen"></label>
    <label class="f">Data de început<input id="sD" type="date" required></label>
    <label class="f">Început<input id="sS" type="time" value="07:00"></label>
    <label class="f">Sfârșit<input id="sE" type="time" value="16:00"></label>
    <label class="f">Pauză (min)<input id="sP" type="number" min="0" step="5" value="30"></label>
-   <button class="pri">Adaugă</button></div><p class="msg" id="smsg2"></p></form>
+   </div>
+   <div class="f" style="margin:12px 0"><span>Oamenii de pe acest șantier <small class="mute">(bifații sunt mutați aici)</small></span><div id="sO" class="chk"></div></div>
+   <button class="pri">Adaugă șantierul</button><p class="msg" id="smsg2"></p></form>
   <form class="card" id="invf"><h2>Invită pe cineva</h2><div class="g3">
    <label class="f">Pentru<select id="iS"></select></label>
    <label class="f">Nume (opțional)<input id="iN" maxlength="60" placeholder="ex. Ion Popescu"></label>
@@ -157,8 +168,14 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <label class="f">Până la<input id="xB" type="date" required></label>
    <button class="pri" data-fmt="xlsx">Descarcă Excel</button><button class="pri" data-fmt="pdf">Descarcă PDF</button></div>
    <p class="mute" style="margin:8px 0 0">Fișierul are câte o foaie pentru fiecare șantier sau pentru fiecare firmă (cum alegi), plus o foaie de totaluri.</p><p class="msg" id="xmsg"></p></form>
+  <form class="card" id="evf"><h2>Ore și salarii pe om</h2>
+   <div class="btns" style="margin-bottom:10px"><button type="button" class="mini" data-q="luna">Luna curentă (la zi)</button><button type="button" class="mini" data-q="prec">Luna trecută</button><button type="button" class="mini" data-q="an">Anul curent</button></div>
+   <div class="g4"><label class="f">Om<select id="eO"></select></label><label class="f">De la<input id="eA" type="date" required></label><label class="f">Până la<input id="eB" type="date" required></label>
+   <button class="pri" data-fmt="ecran">Arată</button><button class="pri" data-fmt="xlsx">Excel</button><button class="pri" data-fmt="pdf">PDF</button></div>
+   <p class="mute" style="margin:8px 0 0">Zile și ore lucrate, șantiere, absențe și suma (ore × tariful valabil în fiecare zi). Pentru un singur om vezi și fiecare zi.</p>
+   <p class="msg" id="emsg2"></p><div id="eRes" class="scroll"></div></form>
   <form class="card" id="delf" style="border-color:var(--bad)"><h2>Șterge șantier</h2>
-   <p class="mute" style="margin-top:0">Șterge definitiv șantierul, șefii lui, muncitorii, tot pontajul și invitațiile. Nu se poate anula.</p>
+   <p class="mute" style="margin-top:0">Șterge definitiv șantierul, șefii lui, tot pontajul și invitațiile. Oamenii rămân în listă, nealocați. Nu se poate anula.</p>
    <div class="g3"><label class="f">Șantier<select id="dS2"></select></label>
    <label class="f">Scrie numele exact, pentru confirmare<input id="dC" autocomplete="off"></label>
    <button style="background:var(--bad);color:#fff;border-color:var(--bad)">Șterge definitiv</button></div><p class="msg" id="dmsg"></p></form>
@@ -215,7 +232,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PIN)check
 setInterval(flush,60000);
 
 /* ---------- login ---------- */
-function applyLogin(r){cfg=r.cfg;workers=r.workers;SANT=cfg.santier;SANTS=r.santiere||[SANT];MASTER=!!r.master;LOCKN=r.blocare??2;$('navadm').hidden=!MASTER;
+function applyLogin(r){cfg=r.cfg;workers=r.workers;SANT=cfg.santier;SANTS=r.santiere||[SANT];MASTER=!!r.master;LOCKN=r.blocare??2;$('navadm').hidden=!MASTER;$('addf').hidden=!MASTER;$('wnote').hidden=MASTER;
   const sl=$('sel');sl.hidden=!r.master;if(r.master)sl.innerHTML=r.santiere.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');
   $('site').textContent=cfg.santier;$('sef').textContent=r.sef;$('out').hidden=false;$('dS').value=cfg.start;$('dE').value=cfg.stop;$('dP').value=cfg.pauza;
   $('login').hidden=true;$('app').hidden=false;$('mp').value=day.slice(0,7);renderW();loadDay();flush();checkPrev()}
@@ -359,7 +376,7 @@ $('pzx').onclick=()=>{$('pzv').hidden=true};
 /* ---------- echipă (cere internet) ---------- */
 const emsg=t=>$('emsg').textContent=t||'';
 function renderW(){const ws=[...workers].sort((a,b)=>(b.activ-a.activ)||a.nume.localeCompare(b.nume,'ro'));
-  $('wl').innerHTML=ws.length?ws.map(w=>`<tr data-id="${esc(w.id)}"${w.activ?'':' style="opacity:.5"'}><td>${esc(w.nume)}</td><td>${esc(w.firma)}</td><td>${w.tip==='subcontractor'?'Subcontractor':'Angajat'}</td><td class="n"><button>${w.activ?'Dezactivează':'Reactivează'}</button></td></tr>`).join(''):'<tr><td colspan="4" class="mute">Niciun muncitor încă.</td></tr>'}
+  $('wl').innerHTML=ws.length?ws.map(w=>`<tr data-id="${esc(w.id)}"${w.activ?'':' style="opacity:.5"'}><td>${esc(w.nume)}</td><td>${esc(w.firma)}</td><td>${w.tip==='subcontractor'?'Subcontractor':'Angajat'}</td><td class="n">${MASTER?`<button>${w.activ?'Dezactivează':'Reactivează'}</button>`:''}</td></tr>`).join(''):'<tr><td colspan="4" class="mute">Niciun muncitor încă.</td></tr>'}
 function keepWorkers(){const c=S.get('pj_login_'+SANT);if(c){c.workers=workers;S.set('pj_login_'+SANT,c)}}
 $('addf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);emsg('');
   try{workers=await api('apiAddWorker',PIN,$('aN').value,$('aF').value,$('aT').value,SANT);keepWorkers();$('aN').value='';renderW();if(!dirty)setDay([...dayE.values()])}
@@ -386,12 +403,12 @@ let invText='';
 function fillSites(){if(!$('sD').value)$('sD').value=iso(new Date());const t=new Date();if(!$('xB').value)$('xB').value=iso(t);if(!$('xA').value)$('xA').value=iso(new Date(t.getFullYear(),t.getMonth(),1));
   const was=new Set([...document.querySelectorAll('#xSs input')].filter(i=>!i.checked).map(i=>i.value));
   $('xSs').innerHTML=SANTS.map(s=>`<label><input type="checkbox" value="${esc(s)}"${was.has(s)?'':' checked'}>${esc(s)}</label>`).join('');$('dS2').innerHTML=SANTS.map(s=>`<option>${esc(s)}</option>`).join('');$('iS').innerHTML=SANTS.map(s=>`<option value="s:${esc(s)}">Șef de echipă — ${esc(s)}</option>`).join('')+'<option value="master">Master — toate șantierele</option>'}
-async function loadAdmin(){fillSites();loadFirme();loadStare();loadLaZi();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
+async function loadAdmin(){fillSites();loadPeople();if(!$('eA').value){const t=new Date();$('eA').value=iso(new Date(t.getFullYear(),t.getMonth(),1));$('eB').value=iso(t)}loadFirme();loadStare();loadLaZi();$('invl').innerHTML='<tr><td colspan="5" class="mute">Se încarcă…</td></tr>';
   try{const L=await api('apiInvites',PIN);
     $('invl').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.cod)}</td><td>${esc(x.rol==='master'?'Master':x.santier)}</td><td>${esc(x.nume)}</td><td>${esc(x.creat)}</td><td>${esc(x.stare)}</td></tr>`).join(''):'<tr><td colspan="5" class="mute">Nicio invitație încă.</td></tr>'}
   catch(e){$('invl').innerHTML='<tr><td colspan="5" class="msg err">'+esc(offline(e)?'Are nevoie de internet.':e.message)+'</td></tr>'}}
 $('sitef').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);const m=$('smsg2');m.className='msg';m.textContent='Se adaugă…';
-  try{SANTS=await api('apiAddSite',PIN,$('sN').value,$('sS').value,$('sE').value,$('sP').value,$('sD').value);
+  try{SANTS=await api('apiAddSite',PIN,$('sN').value,$('sS').value,$('sE').value,$('sP').value,$('sD').value,[...document.querySelectorAll('#sO input:checked')].map(i=>i.value));loadPeople();
     const nou=$('sN').value.trim();m.className='msg okc';m.textContent='Șantierul „'+nou+'” a fost adăugat. Acum poți trimite invitația pentru el.';$('sN').value='';
     const sl=$('sel');sl.innerHTML=SANTS.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');fillSites();
     const o=[...$('iS').options].find(o=>o.value==='s:'+nou);if(o)o.selected=true}
@@ -460,6 +477,92 @@ async function loadFirme(){try{const F=await api('apiFirme',PIN);const v=$('xF')
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const s=document.createElement('script');
   s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('Nu am putut încărca generatorul Excel.'));document.head.appendChild(s)})}
 const dRo=d=>d.split('-').reverse().join('.');
+
+/* ---------- lista generală de oameni (Admin, doar master) ---------- */
+let PEOPLE=[];
+const siteOpts=v=>'<option value="">— nealocat —</option>'+SANTS.map(s=>`<option value="${esc(s)}"${s===v?' selected':''}>${esc(s)}</option>`).join('');
+const pmsg=(t,c)=>{$('pmsg').className='msg '+(c||'');$('pmsg').textContent=t||''};
+async function loadPeople(){try{PEOPLE=await api('apiPeople',PIN);renderPeople()}catch(e){pmsg(offline(e)?'Lista de oameni are nevoie de internet.':e.message,'err')}}
+function renderPeople(){const byN=(a,b)=>a.nume.localeCompare(b.nume,'ro'),fv=$('pFl').value||'*';
+  $('pFl').innerHTML=`<option value="*">Toți</option><option value="-">Nealocați</option>`+SANTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');$('pFl').value=[...$('pFl').options].some(o=>o.value===fv)?fv:'*';
+  const f=$('pFl').value,L=PEOPLE.filter(p=>f==='*'||(f==='-'?!p.santier:p.santier===f)).sort(byN);
+  $('pl').innerHTML=L.length?L.map(p=>`<tr data-id="${esc(p.id)}"${p.activ?'':' style="opacity:.5"'}><td><input type="checkbox" class="pk" style="width:20px;height:20px;min-height:0"></td><td>${esc(p.nume)}${p.tip==='subcontractor'?'<span class="tag">sub</span>':''} <button type="button" class="mini" data-ren="1" title="Redenumește" aria-label="Redenumește ${esc(p.nume)}">✎</button></td><td>${esc(p.firma)}</td><td>${p.santier?esc(p.santier):'<span class="mute">nealocat</span>'}</td><td class="n" style="white-space:nowrap">${p.tarif!=null?fmt(p.tarif):'<span class="mute">—</span>'} <button type="button" class="mini" data-rate="1" title="Setează tariful">lei</button></td><td class="n"><button type="button" class="mini">${p.activ?'Dezactivează':'Reactivează'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="mute">Nimeni aici.</td></tr>';
+  $('pCnt').textContent=L.length+(L.length===1?' om':' oameni');$('pAll').checked=false;
+  const ps=$('pS').value,pt=$('pTo').value;$('pS').innerHTML=siteOpts(ps);$('pTo').innerHTML=siteOpts(pt);
+  $('sO').innerHTML=PEOPLE.filter(p=>p.activ).sort(byN).map(p=>`<label><input type="checkbox" value="${esc(p.id)}">${esc(p.nume)}${p.santier?` <small class="mute">(${esc(p.santier)})</small>`:''}</label>`).join('')||'<span class="mute">Adaugă întâi oameni în lista de mai sus.</span>';
+  const eo=$('eO').value;$('eO').innerHTML='<option value="*">Toți oamenii</option>'+[...PEOPLE].sort(byN).map(p=>`<option value="${esc(p.id)}">${esc(p.nume)}${p.firma?' · '+esc(p.firma):''}</option>`).join('');if(eo)$('eO').value=[...$('eO').options].some(o=>o.value===eo)?eo:'*'}
+// după o schimbare în listă, echipa șantierului curent se reîncarcă (fără să piardă o zi nesalvată)
+async function refreshTeam(){if(dirty)return;try{const r=await api('apiLogin',PIN,SANT);S.set('pj_login_'+SANT,r);workers=r.workers;renderW();if(!dirty)setDay([...dayE.values()])}catch(e){}}
+$('pFl').onchange=renderPeople;
+$('pAll').onchange=e=>document.querySelectorAll('#pl .pk').forEach(i=>i.checked=e.target.checked);
+$('pf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);pmsg('Se adaugă…');
+  try{PEOPLE=await api('apiAddPerson',PIN,$('pN').value,$('pF').value,$('pT').value,$('pS').value);pmsg('„'+$('pN').value.trim()+'” a fost adăugat.','okc');$('pN').value='';renderPeople();refreshTeam()}
+  catch(x){pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}b&&(b.disabled=false)};
+$('pl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ren){const id=b.closest('tr').dataset.id,p=PEOPLE.find(x=>x.id===id);if(!p)return;
+    const n=prompt('Numele corect pentru „'+p.nume+'”:\n(se schimbă și în tot pontajul și absențele lui)',p.nume);if(n==null||!n.trim()||n.trim()===p.nume)return;
+    b.disabled=true;pmsg('Se redenumește…');
+    try{PEOPLE=await api('apiRenamePerson',PIN,id,n);renderPeople();pmsg('„'+p.nume+'” a devenit „'+n.trim()+'”.','okc');refreshTeam()}
+    catch(x){b.disabled=false;pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}return}
+  if(b.dataset.rate){const id=b.closest('tr').dataset.id,p=PEOPLE.find(x=>x.id===id);if(!p)return;
+    const t=prompt('Tarif pe oră (lei) pentru '+p.nume+':'+(p.tarif!=null?'\nAcum: '+fmt(p.tarif)+' lei/oră din '+dRo(p.tarifDela):''),p.tarif!=null?String(p.tarif).replace('.',','):'');if(t==null||!t.trim())return;
+    const d0=new Date(),d=prompt('Valabil de la data (ZZ.LL.AAAA):\nOrele de dinainte rămân la tariful vechi.',dRo(iso(new Date(d0.getFullYear(),d0.getMonth(),1))));if(d==null)return;
+    const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(d.trim());if(!m){pmsg('Data trebuie scrisă ZZ.LL.AAAA.','err');return}
+    b.disabled=true;pmsg('Se salvează tariful…');
+    try{const r=await api('apiSetRate',PIN,id,t.trim(),m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'));PEOPLE=r.people;renderPeople();pmsg(p.nume+': '+t.trim()+' lei/oră de la '+d.trim()+'.','okc')}
+    catch(x){b.disabled=false;pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}return}
+  b.disabled=true;
+  try{await api('apiToggleWorker',PIN,b.closest('tr').dataset.id,SANT);await loadPeople();refreshTeam()}
+  catch(x){b.disabled=false;pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}};
+$('pMv').onclick=async()=>{const ids=[...document.querySelectorAll('#pl .pk:checked')].map(i=>i.closest('tr').dataset.id),to=$('pTo').value;
+  if(!ids.length){pmsg('Bifează oamenii pe care vrei să-i muți.','err');return}
+  $('pMv').disabled=true;pmsg('Se mută…');
+  try{PEOPLE=await api('apiAssign',PIN,ids,to);renderPeople();pmsg(ids.length+(ids.length===1?' om mutat':' oameni mutați')+(to?' pe „'+to+'”.':' la nealocați.'),'okc');refreshTeam()}
+  catch(x){pmsg(offline(x)?'Are nevoie de internet.':x.message,'err')}$('pMv').disabled=false};
+
+/* ---------- ore și salarii pe om (doar master) ---------- */
+document.querySelectorAll('#evf [data-q]').forEach(b=>b.onclick=()=>{const t=new Date(),q=b.dataset.q;let A,B=iso(t);
+  if(q==='luna')A=iso(new Date(t.getFullYear(),t.getMonth(),1));else if(q==='prec'){A=iso(new Date(t.getFullYear(),t.getMonth()-1,1));B=iso(new Date(t.getFullYear(),t.getMonth(),0))}
+  else A=t.getFullYear()+'-01-01';$('eA').value=A;$('eB').value=B});
+$('evf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,fe=(b&&b.dataset.fmt)||'ecran',A=$('eA').value,B=$('eB').value,O=$('eO').value||'*',m=$('emsg2');
+  if(A>B){m.className='msg err';m.textContent='„De la” trebuie să fie înainte de „Până la”.';return}
+  b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
+  try{const [R,X,TT]=await Promise.all([api('apiExport',PIN,'',A,B,true),fe==='pdf'?loadPDF():fe==='xlsx'?loadXLSX():null,api('apiRates',PIN)]);
+    let [L,AB]=ndz(R);if(O!=='*'){L=L.filter(r=>r.id===O);AB=AB.filter(r=>r.id===O)}
+    const tr={};TT.forEach(t=>(tr[t.id]=tr[t.id]||[]).push(t));Object.values(tr).forEach(v=>v.sort((a,b)=>a.dela.localeCompare(b.dela)));
+    const rate=(id,d)=>{let v=null;for(const t of tr[id]||[])if(t.dela<=d)v=t.tarif;return v};
+    const by={},get=r=>by[r.id||r.nume]=by[r.id||r.nume]||{n:r.nume,f:r.firma,z:0,o:0,s:{},a:{},lei:0,fara:0,t:new Set()};
+    for(const r of L){const p=get(r),t=rate(r.id,r.data);p.z++;p.o+=r.ore;const s=p.s[r.santier]=p.s[r.santier]||{z:0,o:0};s.z++;s.o+=r.ore;
+      r.tarif=t;r.lei=t==null?null:Math.round(r.ore*t*100)/100;if(t==null)p.fara+=r.ore;else{p.lei+=r.lei;p.t.add(t)}}
+    for(const r of AB){const p=get(r);p.a[r.motiv]=(p.a[r.motiv]||0)+1}
+    const P=Object.values(by).sort((a,b)=>a.n.localeCompare(b.n,'ro'));
+    if(!P.length){m.className='msg err';m.textContent='Nimic pontat în perioada aleasă.';$('eRes').innerHTML='';return}
+    const K=Object.keys(MOT),r2=x=>Math.round(x*100)/100,lei=x=>x.toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const tTxt=p=>p.t.size===0?'—':p.t.size===1?fmt([...p.t][0]):'variabil';
+    const absTx=p=>K.filter(k=>p.a[k]).map(k=>k+' '+p.a[k]).join(', ');
+    const sTxt=p=>Object.keys(p.s).sort((a,b)=>a.localeCompare(b,'ro')).map(s=>s+': '+p.s[s].z+(p.s[s].z===1?' zi':' zile')).join('; ');
+    const head=['Om','Firmă','Zile','Ore','Lei/oră','Sumă (lei)','Șantiere','Absențe'];
+    const rows=P.map(p=>[p.n,p.f,p.z,r2(p.o),tTxt(p),r2(p.lei),sTxt(p),absTx(p)]);
+    const TZ_=P.reduce((s,p)=>s+p.z,0),TO=r2(P.reduce((s,p)=>s+p.o,0)),TL=r2(P.reduce((s,p)=>s+p.lei,0)),fara=P.filter(p=>p.fara>0).map(p=>p.n);
+    rows.push(['TOTAL','',TZ_,TO,'',TL,'','']);
+    const det=[...L.map(r=>({d:r.data,n:r.nume,s:r.santier,t:r.start+'–'+r.stop,o:r.ore,tf:r.tarif,l:r.lei})),...AB.map(r=>({d:r.data,n:r.nume,s:r.santier,t:MOT[r.motiv]||r.motiv,o:'',tf:'',l:''}))]
+      .sort((a,b)=>a.n.localeCompare(b.n,'ro')||a.d.localeCompare(b.d));
+    const dHead=['Data','Ziua','Om','Șantier','Program / absență','Ore','Lei/oră','Sumă (lei)'];
+    const dRows=det.map(r=>[dRo(r.d),ZI[new Date(r.d+'T12:00').getDay()],r.n,r.s,r.t,r.o,r.tf==null?'—':r.tf,r.l==null?'—':r.l]);
+    const sub=dRo(A)+' – '+dRo(B),warn=fara.length?'Fără tarif setat (suma nu include acele ore): '+fara.join(', ')+'.':'';
+    const base=('Salarii_'+(O==='*'?'toti':P[0].n)+'_'+A+'_'+B).replace(/[^\w\-]+/g,'_');
+    const show=(v,i,ix)=>typeof v==='number'?(ix.lei.includes(i)?lei(v):ix.ore.includes(i)?fmt(v):String(v)):v;
+    if(fe==='ecran'){const tb=(h,rs,ix)=>`<table style="margin-top:10px"><thead><tr>${h.map((x,i)=>`<th${ix.n.includes(i)?' class="n"':''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr${r[0]==='TOTAL'?' style="font-weight:700"':''}>${r.map((v,i)=>`<td${ix.n.includes(i)?' class="n"':''}>${esc(show(v,i,ix))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      $('eRes').innerHTML=tb(head,rows,{n:[2,3,4,5],ore:[3],lei:[5]})+(O!=='*'?'<h3 style="margin:16px 0 0">Pe zile</h3>'+tb(dHead,dRows,{n:[5,6,7],ore:[5],lei:[7]}):'');
+      m.className='msg '+(warn?'err':'okc');m.textContent=(warn?warn+' ':'')+P.length+(P.length===1?' om':' oameni')+' · '+sub+' · total '+lei(TL)+' lei.';return}
+    if(fe==='pdf'){const doc=buildTablesPdf(X.jsPDF,X.fR,X.fB,[{t:'Ore și salarii',sub:sub+(warn?' · '+warn:''),head,body:rows.map(r=>r.map((v,i)=>show(v,i,{ore:[3],lei:[5]})))},{t:'Detaliu pe zile',sub,head:dHead,body:dRows.map(r=>r.map((v,i)=>show(v,i,{ore:[5],lei:[7]})))}],'Pontaj ROSILO AUTOMATIC');
+      saveBlob(doc.output('blob'),base+'.pdf');m.className='msg okc';m.textContent='Descărcat: '+base+'.pdf';return}
+    const wb=X.utils.book_new(),w1=X.utils.aoa_to_sheet([['Ore și salarii · '+sub],warn?[warn]:[],head,...rows]);w1['!cols']=[24,14,8,8,10,14,40,20].map(w=>({wch:w}));X.utils.book_append_sheet(wb,w1,'Rezumat');
+    const w2=X.utils.aoa_to_sheet([dHead,...dRows]);w2['!cols']=[10,10,24,16,20,8,10,12].map(w=>({wch:w}));w2['!autofilter']={ref:'A1:H'+(dRows.length+1)};X.utils.book_append_sheet(wb,w2,'Pe zile');
+    saveBlob(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');m.className='msg okc';m.textContent='Descărcat: '+base+'.xlsx'}
+  catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}
+  finally{b&&(b.disabled=false)}};
+
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 $('expf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,m=$('xmsg'),sel=[...document.querySelectorAll('#xSs input:checked')].map(i=>i.value),all=sel.length===SANTS.length,s=sel.length===1?sel[0]:'',F=$('xF').value,G=$('xG').value,A=$('xA').value,B=$('xB').value;
   if(!sel.length){m.className='msg err';m.textContent='Bifează cel puțin un șantier.';return}
@@ -508,7 +611,7 @@ $('delf').onsubmit=async e=>{e.preventDefault();const s=$('dS2').value,m=$('dmsg
   if($('dC').value.trim()!==s){m.className='msg err';m.textContent='Scrie exact „'+s+'” în căsuța de confirmare.';return}
   const b=e.submitter;b&&(b.disabled=true);m.className='msg';m.textContent='Se șterge…';
   try{const r=await api('apiDeleteSite',PIN,s,$('dC').value);SANTS=r.santiere;$('dC').value='';
-    m.className='msg okc';m.textContent='„'+s+'” a fost șters ('+(r.sters.pontaj||0)+' rânduri de pontaj, '+(r.sters.muncitori||0)+' muncitori, '+(r.sters.sefi||0)+' șefi).';
+    m.className='msg okc';m.textContent='„'+s+'” a fost șters ('+(r.sters.pontaj||0)+' rânduri de pontaj, '+(r.sters.muncitori_nealocati||0)+' oameni trecuți la nealocați, '+(r.sters.sefi||0)+' șefi).';
     if(s===SANT){S.set('pj_sant',null);await login(PIN,SANTS[0]);document.querySelector('nav button[data-v=admin]').click()}
     else{$('sel').innerHTML=SANTS.map(x=>`<option${x===SANT?' selected':''}>${esc(x)}</option>`).join('');fillSites();loadAdmin()}}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}b&&(b.disabled=false)};
