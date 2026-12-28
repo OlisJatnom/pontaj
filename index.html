@@ -170,7 +170,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <p class="mute" style="margin:8px 0 0">Fișierul are câte o foaie pentru fiecare șantier sau pentru fiecare firmă (cum alegi), plus o foaie de totaluri.</p><p class="msg" id="xmsg"></p></form>
   <form class="card" id="evf"><h2>Ore și salarii pe om</h2>
    <div class="btns" style="margin-bottom:10px"><button type="button" class="mini" data-q="luna">Luna curentă (la zi)</button><button type="button" class="mini" data-q="prec">Luna trecută</button><button type="button" class="mini" data-q="an">Anul curent</button></div>
-   <div class="g4"><label class="f">Om<select id="eO"></select></label><label class="f">De la<input id="eA" type="date" required></label><label class="f">Până la<input id="eB" type="date" required></label>
+   <div class="g4"><label class="f">Firmă<select id="eF"><option value="">Toate firmele</option></select></label><label class="f">Om<select id="eO"></select></label><label class="f">De la<input id="eA" type="date" required></label><label class="f">Până la<input id="eB" type="date" required></label>
    <button class="pri" data-fmt="ecran">Arată</button><button class="pri" data-fmt="xlsx">Excel</button><button class="pri" data-fmt="pdf">PDF</button></div>
    <p class="mute" style="margin:8px 0 0">Zile și ore lucrate, șantiere, absențe și suma (ore × tariful valabil în fiecare zi). Pentru un singur om vezi și fiecare zi.</p>
    <p class="msg" id="emsg2"></p><div id="eRes" class="scroll"></div></form>
@@ -473,7 +473,8 @@ function loadPDF(){return pdfP||(pdfP=(async()=>{
 
 /* export Excel */
 async function loadFirme(){try{const F=await api('apiFirme',PIN);const v=$('xF').value;
-  $('xF').innerHTML='<option value="">Toate firmele</option>'+F.map(f=>`<option>${esc(f)}</option>`).join('');$('xF').value=v}catch(e){}}
+  const o='<option value="">Toate firmele</option>'+F.map(f=>`<option>${esc(f)}</option>`).join(''),ve=$('eF').value;
+  $('xF').innerHTML=o;$('xF').value=v;$('eF').innerHTML=o;$('eF').value=ve}catch(e){}}
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const s=document.createElement('script');
   s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('Nu am putut încărca generatorul Excel.'));document.head.appendChild(s)})}
 const dRo=d=>d.split('-').reverse().join('.');
@@ -494,6 +495,7 @@ function renderPeople(){const byN=(a,b)=>a.nume.localeCompare(b.nume,'ro'),fv=$(
 // după o schimbare în listă, echipa șantierului curent se reîncarcă (fără să piardă o zi nesalvată)
 async function refreshTeam(){if(dirty)return;try{const r=await api('apiLogin',PIN,SANT);S.set('pj_login_'+SANT,r);workers=r.workers;renderW();if(!dirty)setDay([...dayE.values()])}catch(e){}}
 $('pFl').onchange=renderPeople;
+$('eF').onchange=()=>{const f=$('eF').value,v=$('eO').value;[...$('eO').options].forEach(o=>{if(o.value==='*')return;const p=PEOPLE.find(x=>x.id===o.value);o.hidden=!!f&&!!p&&p.firma!==f});if($('eO').selectedOptions[0]?.hidden)$('eO').value='*'};
 $('pAll').onchange=e=>document.querySelectorAll('#pl .pk').forEach(i=>i.checked=e.target.checked);
 $('pf').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b&&(b.disabled=true);pmsg('Se adaugă…');
   try{PEOPLE=await api('apiAddPerson',PIN,$('pN').value,$('pF').value,$('pT').value,$('pS').value);pmsg('„'+$('pN').value.trim()+'” a fost adăugat.','okc');$('pN').value='';renderPeople();refreshTeam()}
@@ -529,6 +531,7 @@ $('evf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,fe=(b&&b.data
   b&&(b.disabled=true);m.className='msg';m.textContent='Se pregătește…';
   try{const [R,X,TT]=await Promise.all([api('apiExport',PIN,'',A,B,true),fe==='pdf'?loadPDF():fe==='xlsx'?loadXLSX():null,api('apiRates',PIN)]);
     let [L,AB]=ndz(R);if(O!=='*'){L=L.filter(r=>r.id===O);AB=AB.filter(r=>r.id===O)}
+    const FF=$('eF').value;if(FF){L=L.filter(r=>r.firma===FF);AB=AB.filter(r=>r.firma===FF)}
     const tr={};TT.forEach(t=>(tr[t.id]=tr[t.id]||[]).push(t));Object.values(tr).forEach(v=>v.sort((a,b)=>a.dela.localeCompare(b.dela)));
     const rate=(id,d)=>{let v=null;for(const t of tr[id]||[])if(t.dela<=d)v=t.tarif;return v};
     const by={},get=r=>by[r.id||r.nume]=by[r.id||r.nume]||{n:r.nume,f:r.firma,z:0,o:0,s:{},a:{},lei:0,fara:0,t:new Set()};
@@ -549,8 +552,8 @@ $('evf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,fe=(b&&b.data
       .sort((a,b)=>a.n.localeCompare(b.n,'ro')||a.d.localeCompare(b.d));
     const dHead=['Data','Ziua','Om','Șantier','Program / absență','Ore','Lei/oră','Sumă (lei)'];
     const dRows=det.map(r=>[dRo(r.d),ZI[new Date(r.d+'T12:00').getDay()],r.n,r.s,r.t,r.o,r.tf==null?'—':r.tf,r.l==null?'—':r.l]);
-    const sub=dRo(A)+' – '+dRo(B),warn=fara.length?'Fără tarif setat (suma nu include acele ore): '+fara.join(', ')+'.':'';
-    const base=('Salarii_'+(O==='*'?'toti':P[0].n)+'_'+A+'_'+B).replace(/[^\w\-]+/g,'_');
+    const sub=dRo(A)+' – '+dRo(B)+(FF?' · firma '+FF:''),warn=fara.length?'Fără tarif setat (suma nu include acele ore): '+fara.join(', ')+'.':'';
+    const base=('Salarii_'+(O==='*'?(FF||'toti'):P[0].n)+'_'+A+'_'+B).replace(/[^\w\-]+/g,'_');
     const show=(v,i,ix)=>typeof v==='number'?(ix.lei.includes(i)?lei(v):ix.ore.includes(i)?fmt(v):String(v)):v;
     if(fe==='ecran'){const tb=(h,rs,ix)=>`<table style="margin-top:10px"><thead><tr>${h.map((x,i)=>`<th${ix.n.includes(i)?' class="n"':''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr${r[0]==='TOTAL'?' style="font-weight:700"':''}>${r.map((v,i)=>`<td${ix.n.includes(i)?' class="n"':''}>${esc(show(v,i,ix))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
       $('eRes').innerHTML=tb(head,rows,{n:[2,3,4,5],ore:[3],lei:[5]})+(O!=='*'?'<h3 style="margin:16px 0 0">Pe zile</h3>'+tb(dHead,dRows,{n:[5,6,7],ore:[5],lei:[7]}):'');
