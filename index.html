@@ -172,6 +172,7 @@ th{font-size:13px;color:var(--mute)}.n{text-align:right;white-space:nowrap}
    <div class="btns" style="margin-bottom:10px"><button type="button" class="mini" data-q="luna">Luna curentă (la zi)</button><button type="button" class="mini" data-q="prec">Luna trecută</button><button type="button" class="mini" data-q="an">Anul curent</button></div>
    <div class="g4"><label class="f">Firmă<select id="eF"><option value="">Toate firmele</option></select></label><label class="f">Om<select id="eO"></select></label><label class="f">De la<input id="eA" type="date" required></label><label class="f">Până la<input id="eB" type="date" required></label>
    <button class="pri" data-fmt="ecran">Arată</button><button class="pri" data-fmt="xlsx">Excel</button><button class="pri" data-fmt="pdf">PDF</button></div>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="eDet" checked style="width:20px;height:20px;min-height:0"> Include detaliul pe zile</label>
    <p class="mute" style="margin:8px 0 0">Zile și ore lucrate, șantiere, absențe și suma (ore × tariful valabil în fiecare zi). Pentru un singur om vezi și fiecare zi.</p>
    <p class="msg" id="emsg2"></p><div id="eRes" class="scroll"></div></form>
   <form class="card" id="delf" style="border-color:var(--bad)"><h2>Șterge șantier</h2>
@@ -571,12 +572,12 @@ $('evf').onsubmit=async e=>{e.preventDefault();const b=e.submitter,fe=(b&&b.data
     const base=('Salarii_'+(O==='*'?(FF||'toti'):P[0].n)+'_'+A+'_'+B).replace(/[^\w\-]+/g,'_');
     const show=(v,i,ix)=>typeof v==='number'?(ix.lei.includes(i)?lei(v):ix.ore.includes(i)?fmt(v):String(v)):v;
     if(fe==='ecran'){const tb=(h,rs,ix)=>`<table style="margin-top:10px"><thead><tr>${h.map((x,i)=>`<th${ix.n.includes(i)?' class="n"':''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr${r[0]==='TOTAL'?' style="font-weight:700"':''}>${r.map((v,i)=>`<td${ix.n.includes(i)?' class="n"':''}>${esc(show(v,i,ix))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-      $('eRes').innerHTML=tb(head,rows,{n:[2,3,4,5],ore:[3],lei:[5]})+(O!=='*'?'<h3 style="margin:16px 0 0">Pe zile</h3>'+tb(dHead,dRows,{n:[5,6,7],ore:[5],lei:[7]}):'');
+      $('eRes').innerHTML=tb(head,rows,{n:[2,3,4,5],ore:[3],lei:[5]})+(O!=='*'&&$('eDet').checked?'<h3 style="margin:16px 0 0">Pe zile</h3>'+tb(dHead,dRows,{n:[5,6,7],ore:[5],lei:[7]}):'');
       m.className='msg '+(warn?'err':'okc');m.textContent=(warn?warn+' ':'')+P.length+(P.length===1?' om':' oameni')+' · '+sub+' · total '+lei(TL)+' lei.';return}
-    if(fe==='pdf'){const doc=buildTablesPdf(X.jsPDF,X.fR,X.fB,[{t:'Ore și salarii',sub:sub+(warn?' · '+warn:''),head,body:rows.map(r=>r.map((v,i)=>show(v,i,{ore:[3],lei:[5]})))},{t:'Detaliu pe zile',sub,head:dHead,body:dRows.map(r=>r.map((v,i)=>show(v,i,{ore:[5],lei:[7]})))}],'Pontaj ROSILO AUTOMATIC');
+    if(fe==='pdf'){const doc=buildTablesPdf(X.jsPDF,X.fR,X.fB,[{t:'Ore și salarii',sub:sub+(warn?' · '+warn:''),head,body:rows.map(r=>r.map((v,i)=>show(v,i,{ore:[3],lei:[5]})))},...($('eDet').checked?[{t:'Detaliu pe zile',sub,head:dHead,body:dRows.map(r=>r.map((v,i)=>show(v,i,{ore:[5],lei:[7]})))}]:[])],'Pontaj ROSILO AUTOMATIC');
       saveBlob(doc.output('blob'),base+'.pdf');m.className='msg okc';m.textContent='Descărcat: '+base+'.pdf';return}
     const wb=X.utils.book_new(),w1=X.utils.aoa_to_sheet([['Ore și salarii · '+sub],warn?[warn]:[],head,...rows]);w1['!cols']=[24,14,8,8,10,14,40,20].map(w=>({wch:w}));X.utils.book_append_sheet(wb,w1,'Rezumat');
-    const w2=X.utils.aoa_to_sheet([dHead,...dRows]);w2['!cols']=[10,10,24,16,20,8,10,12].map(w=>({wch:w}));w2['!autofilter']={ref:'A1:H'+(dRows.length+1)};X.utils.book_append_sheet(wb,w2,'Pe zile');
+    if($('eDet').checked){const w2=X.utils.aoa_to_sheet([dHead,...dRows]);w2['!cols']=[10,10,24,16,20,8,10,12].map(w=>({wch:w}));w2['!autofilter']={ref:'A1:H'+(dRows.length+1)};X.utils.book_append_sheet(wb,w2,'Pe zile')}
     saveBlob(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');m.className='msg okc';m.textContent='Descărcat: '+base+'.xlsx'}
   catch(x){m.className='msg err';m.textContent=offline(x)?'Are nevoie de internet.':x.message}
   finally{b&&(b.disabled=false)}};
